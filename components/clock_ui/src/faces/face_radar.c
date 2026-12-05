@@ -205,16 +205,30 @@ static lv_area_t sweep_box(const lv_area_t *o, float turns)
 }
 #endif
 
-// Does `a` cover the time or status text (with a small margin)?
-static bool overlaps_text(const lv_area_t *a)
+static bool areas_touch(const lv_area_t *a, const lv_area_t *b)
 {
+    return a->x1 <= b->x2 && a->x2 >= b->x1 && a->y1 <= b->y2 && a->y2 >= b->y1;
+}
+
+// Does `a` cover the time or status text (with a small margin), or a tag already placed
+// among the first `count` blips?
+static bool overlaps_text(const lv_area_t *a, int count)
+{
+    for (int i = 0; i < count; i++) {
+        if (s_blips[i].label[0]) {
+            lv_area_t t = s_blips[i].label_area;
+            lv_area_increase(&t, 3, 1);
+            if (areas_touch(a, &t)) {
+                return true;
+            }
+        }
+    }
     lv_obj_t *const labels[] = {s_time, s_info};
     for (int i = 0; i < 2; i++) {
         lv_area_t t;
         lv_obj_get_coords(labels[i], &t);
         lv_area_increase(&t, 4, 4);
-        bool hit = a->x1 <= t.x2 && a->x2 >= t.x1 && a->y1 <= t.y2 && a->y2 >= t.y1;
-        if (lv_area_get_width(&t) > 8 + 20 && hit) {
+        if (lv_area_get_width(&t) > 8 + 20 && areas_touch(a, &t)) {
             return true;
         }
     }
@@ -273,6 +287,7 @@ static void layout(void)
 #endif
         b->color = alt_color(ac->alt_ft);
         b->labelled = false;
+        b->label[0] = '\0';
     }
 
     // Label the nearest few aircraft inside the range.
@@ -297,14 +312,14 @@ static void layout(void)
         lv_point_t size;
         lv_text_get_size(&size, tag, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         // Right of the aircraft if it fits, else left; skip the tag if both would sit
-        // under the time or status text.
+        // under the time or status text or on another tag.
         b->labelled = true;  // also marks it as considered, so the loop moves on
         b->label[0] = '\0';
         const int32_t sides[2] = {b->p.x + 10, b->p.x - 10 - size.x};
         for (int side = 0; side < 2; side++) {
             int32_t lx = sides[side];
             lv_area_t a = {lx, b->p.y - size.y / 2, lx + size.x - 1, b->p.y - size.y / 2 + size.y - 1};
-            if (a.x2 > o.x1 + FACE_CX + R_PX || a.x1 < o.x1 + FACE_CX - R_PX || overlaps_text(&a)) {
+            if (a.x2 > o.x1 + FACE_CX + R_PX || a.x1 < o.x1 + FACE_CX - R_PX || overlaps_text(&a, n)) {
                 continue;
             }
             b->label_area = a;
