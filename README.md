@@ -7,6 +7,14 @@ Firmware for a desk clock on the
 **Stack:** ESP-IDF 5.5 · LVGL 9.5 via `esp_lvgl_port` · NTP plus the onboard RTC ·
 Wi-Fi updates (OTA) with automatic rollback · a desktop simulator for designing faces.
 
+## Faces
+
+![The six faces](docs/screenshots/all-faces.png)
+
+Swipe left or right to switch faces. From the top left: analog, seven-segment, Earth time in
+D'Ni numerals, true D'Ni time, Earth time with seconds in D'Ni numerals, and a flight radar.
+These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has each face on its own.
+
 ## Layout
 
 ```
