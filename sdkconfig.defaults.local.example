@@ -1,0 +1,9 @@
+# Copy to sdkconfig.defaults.local (git-ignored) and fill in.
+# sdkconfig.defaults* are only applied when sdkconfig is (re)generated:
+# after editing, run `rm sdkconfig && idf.py reconfigure` (or use `idf.py menuconfig`).
+CONFIG_CLOCK_WIFI_SSID="your-ssid"
+CONFIG_CLOCK_WIFI_PASSWORD="your-password"
+# Shared secret for pushing firmware over Wi-Fi; empty disables the OTA endpoint.
+CONFIG_CLOCK_OTA_TOKEN="change-me"
+# POSIX TZ string, see https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
+CONFIG_CLOCK_TIMEZONE="PST8PDT,M3.2.0,M11.1.0"
