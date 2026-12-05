@@ -43,7 +43,7 @@ target_link_libraries(lvgl PUBLIC ${SDL_TARGET})
 
 # --- The clock UI, shared with the firmware
 set(UI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../components/clock_ui")
-file(GLOB UI_SRCS "${UI_DIR}/src/*.c" "${UI_DIR}/src/faces/*.c")
+file(GLOB UI_SRCS CONFIGURE_DEPENDS "${UI_DIR}/src/*.c" "${UI_DIR}/src/faces/*.c")
 
 add_executable(clock_sim main.c ${UI_SRCS})
 target_include_directories(clock_sim PRIVATE "${UI_DIR}/include" "${UI_DIR}/src")
