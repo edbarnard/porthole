@@ -110,6 +110,24 @@ static void sim_traffic(lv_timer_t *t)
     radar_set_traffic(ac, SIM_AIRCRAFT);
 }
 
+// The simulator has no backlight: imitate dimming with a black overlay.
+static lv_obj_t *s_dimmer;
+
+static void sim_brightness(uint8_t level)
+{
+    lv_obj_set_style_bg_opa(s_dimmer, (lv_opa_t)(255 - level), 0);
+}
+
+static void add_dimmer(void)
+{
+    s_dimmer = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(s_dimmer);
+    lv_obj_set_size(s_dimmer, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(s_dimmer, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_dimmer, LV_OPA_TRANSP, 0);
+    lv_obj_remove_flag(s_dimmer, LV_OBJ_FLAG_CLICKABLE);
+}
+
 // Dark ring outside the 480 px circle, so the window looks like the round panel.
 static void add_round_mask(void)
 {
@@ -167,6 +185,8 @@ int main(int argc, char **argv)
     sim_traffic(NULL);
     lv_timer_create(sim_traffic, 5000, NULL);
 
+    add_dimmer();  // before the round mask, so it sits underneath
+    clock_ui_set_brightness_cb(sim_brightness);
     clock_ui_set_time_source(sim_time);
     clock_ui_start(face, NULL);
     add_round_mask();
