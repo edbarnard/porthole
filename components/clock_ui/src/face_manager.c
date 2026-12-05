@@ -7,12 +7,14 @@ extern const clock_face_t face_analog;
 extern const clock_face_t face_segments;
 extern const clock_face_t face_dni_earth;
 extern const clock_face_t face_dni_time;
+extern const clock_face_t face_dni_seconds;
 
 static const clock_face_t *const s_faces[] = {
     &face_analog,
     &face_segments,
     &face_dni_earth,
     &face_dni_time,
+    &face_dni_seconds,  // new faces go at the end: the saved face is stored by index
 };
 #define FACE_COUNT ((int)(sizeof(s_faces) / sizeof(s_faces[0])))
 
