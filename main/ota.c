@@ -1,6 +1,6 @@
 // Over-the-air updates.
 //
-//   GET  /      -> JSON status (project, version, running partition, uptime)
+//   GET  /      -> JSON status (project, version, running partition, uptime, memory)
 //   POST /ota   -> raw .bin body, header "X-OTA-Token: <CONFIG_CLOCK_OTA_TOKEN>"
 //
 // The upload is written to the inactive app slot and booted. With
@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_app_desc.h"
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
@@ -31,10 +32,19 @@ static esp_err_t status_get(httpd_req_t *req)
 {
     const esp_app_desc_t *app = esp_app_get_description();
     const esp_partition_t *running = esp_ota_get_running_partition();
-    char body[256];
+    // Memory in KB. "internal" is the fast on-chip RAM; when it runs low, allocations
+    // (LVGL's scratch buffers included) spill into the much slower PSRAM.
+    const uint32_t in = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    char body[384];
     snprintf(body, sizeof(body),
-             "{\"project\":\"%s\",\"version\":\"%s\",\"idf\":\"%s\",\"partition\":\"%s\",\"uptime_s\":%lld}\n",
-             app->project_name, app->version, app->idf_ver, running->label, esp_timer_get_time() / 1000000);
+             "{\"project\":\"%s\",\"version\":\"%s\",\"idf\":\"%s\",\"partition\":\"%s\",\"uptime_s\":%lld,"
+             "\"internal_kb\":{\"free\":%u,\"min_free\":%u,\"largest\":%u},"
+             "\"psram_kb\":{\"free\":%u,\"min_free\":%u}}\n",
+             app->project_name, app->version, app->idf_ver, running->label, esp_timer_get_time() / 1000000,
+             (unsigned)(heap_caps_get_free_size(in) / 1024), (unsigned)(heap_caps_get_minimum_free_size(in) / 1024),
+             (unsigned)(heap_caps_get_largest_free_block(in) / 1024),
+             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
+             (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024));
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, body);
 }
