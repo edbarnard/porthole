@@ -8,13 +8,15 @@ extern const clock_face_t face_segments;
 extern const clock_face_t face_dni_earth;
 extern const clock_face_t face_dni_time;
 extern const clock_face_t face_dni_seconds;
+extern const clock_face_t face_radar;
 
 static const clock_face_t *const s_faces[] = {
     &face_analog,
     &face_segments,
     &face_dni_earth,
     &face_dni_time,
-    &face_dni_seconds,  // new faces go at the end: the saved face is stored by index
+    &face_dni_seconds,
+    &face_radar,  // new faces go at the end: the saved face is stored by index
 };
 #define FACE_COUNT ((int)(sizeof(s_faces) / sizeof(s_faces[0])))
 
@@ -47,6 +49,8 @@ static void gesture_cb(lv_event_t *e)
         clock_ui_set_face(s_current + 1);
     } else if (dir == LV_DIR_RIGHT) {
         clock_ui_set_face(s_current - 1);
+    } else if (s_faces[s_current]->gesture) {
+        s_faces[s_current]->gesture(dir);
     }
 }
 

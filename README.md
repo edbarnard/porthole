@@ -14,7 +14,7 @@ main/                 firmware app: boot, LVGL glue, Wi-Fi/mDNS, time, OTA, sett
 components/board/     board hardware: I2C, IO expander, ST7701S panel, touch, RTC, backlight
 components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simulator
   src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer
-  src/faces/*.c         one file per face
+  src/faces/*.c         one file per face (face_radar.c is a flight radar, not a clock)
 sim/                  SDL desktop simulator (same LVGL version and fonts)
 tools/ota.sh          push a build to the clock over Wi-Fi
 partitions.csv        2 × 4 MB app slots (OTA), 7 MB "assets" partition (LittleFS, not used yet)
@@ -88,6 +88,24 @@ sim/build/clock_sim --face 0 --screenshot analog.ppm
 `sim/build` sits inside the Dropbox folder. To stop Dropbox syncing it, build somewhere
 else (`-B ~/tmp/clock-sim`) or exclude it with `xattr -w com.dropbox.ignored 1 sim/build`.
 The same applies to `build/` and `managed_components/`.
+
+## Flight radar face
+
+The last face shows live air traffic around a fixed point, using the free
+[adsb.fi open data API](https://github.com/adsbfi/opendata) (no key; about 1 request/s allowed).
+The clock polls every 5 s, and only while that face is on screen. Between polls it moves each
+aircraft along its track. Set the centre in `sdkconfig.defaults.local`; that position is sent
+to adsb.fi with every request:
+
+```
+CONFIG_CLOCK_RADAR_LAT="51.4775"
+CONFIG_CLOCK_RADAR_LON="-0.4614"
+```
+
+Swipe up for a wider range and down to zoom in (15/30/60/120/240 km to the outer ring). Colour shows
+altitude (amber low, through green, to cyan and violet high). The nearest 8 aircraft get a
+callsign tag. Aircraft just outside the range appear as dots on the rim, and aircraft on the
+ground are hidden. The simulator feeds the face with made-up traffic.
 
 ## Adding a face
 

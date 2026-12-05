@@ -31,6 +31,24 @@ menu "Clock"
             Shared secret required in the X-OTA-Token header to upload firmware
             to http://<hostname>.local/ota. Empty disables uploads.
 
+    config CLOCK_RADAR_LAT
+        string "Radar centre latitude (decimal degrees)"
+        default ""
+        help
+            Where the radar face is centred, e.g. "51.4775". Empty turns the radar off.
+            This position is sent to opendata.adsb.fi with every request.
+
+    config CLOCK_RADAR_LON
+        string "Radar centre longitude (decimal degrees, east positive)"
+        default ""
+
+    config CLOCK_RADAR_RANGE_KM
+        int "Radar initial range (km)"
+        range 15 240
+        default 30
+        help
+            Radius of the outer ring; swipe up/down on the radar face to step through 15/30/60/120/240 km.
+
     config CLOCK_BACKLIGHT_PERCENT
         int "Backlight brightness (%)"
         range 1 100
