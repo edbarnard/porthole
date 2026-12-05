@@ -1,0 +1,112 @@
+# Studio display stand clock
+
+Firmware for a desk clock on the
+[Waveshare ESP32-S3-Touch-LCD-2.1](https://docs.waveshare.com/ESP32-S3-Touch-LCD-2.1)
+(480×480 round IPS, ESP32-S3R8, 16 MB flash, 8 MB PSRAM).
+
+**Stack:** ESP-IDF 5.5 · LVGL 9.5 via `esp_lvgl_port` · NTP plus the onboard RTC ·
+Wi-Fi updates (OTA) with automatic rollback · a desktop simulator for designing faces.
+
+## Layout
+
+```
+main/                 firmware app: boot, LVGL glue, Wi-Fi/mDNS, time, OTA, settings
+components/board/     board hardware: I2C, IO expander, ST7701S panel, touch, RTC, backlight
+components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simulator
+  src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer
+  src/faces/*.c         one file per face
+sim/                  SDL desktop simulator (same LVGL version and fonts)
+tools/ota.sh          push a build to the clock over Wi-Fi
+partitions.csv        2 × 4 MB app slots (OTA), 7 MB "assets" partition (LittleFS, not used yet)
+```
+
+## One-time setup
+
+The toolchain (ESP-IDF v5.5.6) is installed at `~/esp/esp-idf`, and its compilers are in
+`~/.espressif`. CMake and Ninja come from Homebrew. ESP-IDF's Python environment is
+`~/esp/idf5.5-venv`, built from uv's Python 3.13, so it doesn't depend on which `python3`
+comes first on your PATH (Conda or otherwise). To load ESP-IDF in a shell:
+
+```sh
+alias get_idf='export IDF_PYTHON_ENV_PATH=$HOME/esp/idf5.5-venv && . $HOME/esp/esp-idf/export.sh'
+get_idf
+```
+
+To recreate the Python environment, e.g. after upgrading ESP-IDF:
+
+```sh
+rm -rf ~/esp/idf5.5-venv && mkdir ~/esp/idf5.5-venv
+IDF_PYTHON_ENV_PATH=~/esp/idf5.5-venv PATH="$(dirname "$(uv python find 3.13)"):$PATH" \
+    ~/esp/esp-idf/install.sh esp32s3
+```
+
+If `idf.py build` complains that the project was configured with a different Python, run
+`idf.py fullclean` once.
+
+Per-machine settings (Wi-Fi, OTA token, time zone) live in an untracked file:
+
+```sh
+cp sdkconfig.defaults.local.example sdkconfig.defaults.local   # then edit it
+rm -f sdkconfig                   # defaults only apply when sdkconfig is regenerated
+```
+
+You can also run `idf.py menuconfig` and change the settings under **Clock**.
+
+## Build and flash (USB)
+
+```sh
+idf.py build
+idf.py -p /dev/cu.usbmodem* flash monitor      # Ctrl-] quits the monitor
+```
+
+If flashing can't connect: hold **BOOT**, tap **RESET**, release BOOT, then try again.
+After a flash in download mode, press RESET to start the firmware.
+
+## Update over Wi-Fi
+
+When the clock is on your network it answers at `http://clock.local/`, with a JSON page
+showing its version. To push a new build:
+
+```sh
+idf.py build && tools/ota.sh            # or: tools/ota.sh 192.168.1.50
+```
+
+The image goes into the inactive app slot and the clock reboots into it. The new firmware
+only keeps itself if it starts up and reconnects to Wi-Fi within 90 s. If it crashes or
+can't reconnect, the bootloader goes back to the previous version, so a bad build can't
+leave the clock unreachable.
+
+## Simulator
+
+```sh
+cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
+sim/build/clock_sim                          # drag left/right to switch faces
+sim/build/clock_sim --face 1 --start 23:59:50 --speed 10
+sim/build/clock_sim --face 0 --screenshot analog.ppm
+```
+
+`sim/build` sits inside the Dropbox folder. To stop Dropbox syncing it, build somewhere
+else (`-B ~/tmp/clock-sim`) or exclude it with `xattr -w com.dropbox.ignored 1 sim/build`.
+The same applies to `build/` and `managed_components/`.
+
+## Adding a face
+
+1. Copy `components/clock_ui/src/faces/face_analog.c` to `face_<name>.c`.
+2. Implement `create`, `update`, `destroy`, and choose `period_ms`
+   (33 for smooth motion, 1000 if it only changes once a second).
+3. Add `&face_<name>` to the list in `face_manager.c`.
+
+Faces that draw their own graphics should copy `face_analog.c`'s pattern: draw everything in
+one `LV_EVENT_DRAW_MAIN` callback, and on each tick invalidate only the areas that changed.
+LVGL then redraws just those regions, which keeps animation smooth on the ESP32.
+
+## Hardware notes
+
+- The panel is set up once over 3-wire SPI (GPIO 1/2, with CS on IO-expander EXIO3) and
+  then driven over the 16-bit RGB bus. Two PSRAM frame buffers are swapped on vsync, so the
+  picture doesn't tear.
+- IO expander (TCA9554 at 0x20): EXIO1 = LCD reset, EXIO2 = touch reset,
+  EXIO3 = LCD CS, EXIO8 = buzzer.
+- The I2C bus is SDA 15 / SCL 7, with touch (CST820) at 0x15, RTC (PCF85063) at 0x51 and
+  IMU (QMI8658) at 0x6B. The backlight is PWM on GPIO 6.
+- The RTC stores UTC and keeps time while unplugged only if a backup cell is fitted.

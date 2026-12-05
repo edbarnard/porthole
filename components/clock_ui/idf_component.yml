@@ -1,0 +1,3 @@
+dependencies:
+  # Keep in step with main/idf_component.yml and sim/CMakeLists.txt
+  lvgl/lvgl: "~9.5.0"

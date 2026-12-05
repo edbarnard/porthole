@@ -1,0 +1,6 @@
+dependencies:
+  idf: ">=5.5"
+  # Keep the LVGL version in step with components/clock_ui and sim/CMakeLists.txt
+  lvgl/lvgl: "~9.5.0"
+  espressif/esp_lvgl_port: "^2.9.2"
+  espressif/mdns: "^1.15.1"

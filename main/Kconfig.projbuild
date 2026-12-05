@@ -1,0 +1,39 @@
+menu "Clock"
+
+    config CLOCK_WIFI_SSID
+        string "Wi-Fi SSID"
+        default ""
+        help
+            Network to join. Leave empty to run offline (time comes from the RTC only).
+
+    config CLOCK_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+
+    config CLOCK_HOSTNAME
+        string "Hostname"
+        default "clock"
+        help
+            DHCP and mDNS name; the device answers at <hostname>.local.
+
+    config CLOCK_TIMEZONE
+        string "Time zone (POSIX TZ string)"
+        default "PST8PDT,M3.2.0,M11.1.0"
+
+    config CLOCK_SNTP_SERVER
+        string "NTP server"
+        default "pool.ntp.org"
+
+    config CLOCK_OTA_TOKEN
+        string "OTA upload token"
+        default ""
+        help
+            Shared secret required in the X-OTA-Token header to upload firmware
+            to http://<hostname>.local/ota. Empty disables uploads.
+
+    config CLOCK_BACKLIGHT_PERCENT
+        int "Backlight brightness (%)"
+        range 1 100
+        default 80
+
+endmenu
