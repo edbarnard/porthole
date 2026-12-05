@@ -25,6 +25,14 @@ static lv_timer_t *s_timer;
 static clock_ui_face_changed_cb_t s_on_change;
 static clock_ui_time_source_t s_time_source;
 
+// Backlight transition (see clock_ui_set_brightness_cb).
+#define DIM_MS 130       // normal -> dark
+#define BRIGHTEN_MS 200  // dark -> normal
+#define SETTLE_MS 40     // dark pause so the new face is drawn before it shows
+static clock_ui_brightness_cb_t s_brightness;
+static int32_t s_level = 255;  // current brightness; also the animations' variable
+static int s_pending = -1;     // face to show once the screen is dark
+
 static void default_time_source(struct timeval *now)
 {
     gettimeofday(now, NULL);
@@ -54,13 +62,9 @@ static void gesture_cb(lv_event_t *e)
     }
 }
 
-void clock_ui_set_face(int index)
+// Build face `index` on a new screen and show it. `fade`: cross-fade from the old one.
+static void show_face(int index, bool fade)
 {
-    index = ((index % FACE_COUNT) + FACE_COUNT) % FACE_COUNT;
-    if (index == s_current) {
-        return;
-    }
-
     lv_obj_t *scr = lv_obj_create(NULL);
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
@@ -78,13 +82,75 @@ void clock_ui_set_face(int index)
 
     if (first) {
         lv_screen_load(scr);
-    } else {
+        return;
+    }
+    if (fade) {
         // The old screen (and its objects) is deleted when the fade finishes.
         lv_screen_load_anim(scr, LV_SCR_LOAD_ANIM_FADE_IN, 300, 0, true);
-        if (s_on_change) {
-            s_on_change(index);
-        }
+    } else {
+        lv_obj_t *old = lv_screen_active();
+        lv_screen_load(scr);
+        lv_obj_delete(old);
     }
+    if (s_on_change) {
+        s_on_change(index);
+    }
+}
+
+static void brightness_exec(void *var, int32_t v)
+{
+    *(int32_t *)var = v;
+    s_brightness((uint8_t)v);
+}
+
+static void animate_brightness(int32_t to, uint32_t full_ms, uint32_t delay_ms, lv_anim_completed_cb_t done)
+{
+    lv_anim_delete(&s_level, NULL);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &s_level);
+    lv_anim_set_exec_cb(&a, brightness_exec);
+    lv_anim_set_values(&a, s_level, to);
+    // Scale the time to the distance left, so a reversal midway isn't slow.
+    lv_anim_set_duration(&a, LV_MAX(1u, full_ms * (uint32_t)LV_ABS(to - s_level) / 255u));
+    lv_anim_set_delay(&a, delay_ms);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+    lv_anim_set_completed_cb(&a, done);
+    lv_anim_start(&a);
+}
+
+static void dark_done(lv_anim_t *a)
+{
+    (void)a;
+    int index = s_pending;
+    s_pending = -1;
+    if (index != s_current) {
+        show_face(index, false);
+    }
+    animate_brightness(255, BRIGHTEN_MS, SETTLE_MS, NULL);
+}
+
+void clock_ui_set_face(int index)
+{
+    index = ((index % FACE_COUNT) + FACE_COUNT) % FACE_COUNT;
+    if (s_pending >= 0) {
+        s_pending = index;  // already dimming: just change where we're going
+        return;
+    }
+    if (index == s_current) {
+        return;
+    }
+    if (s_current < 0 || !s_brightness) {
+        show_face(index, s_current >= 0);
+        return;
+    }
+    s_pending = index;
+    animate_brightness(0, DIM_MS, 0, dark_done);
+}
+
+void clock_ui_set_brightness_cb(clock_ui_brightness_cb_t cb)
+{
+    s_brightness = cb;
 }
 
 void clock_ui_start(int initial_face, clock_ui_face_changed_cb_t on_change)

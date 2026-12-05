@@ -13,6 +13,12 @@
 
 static const char *TAG = "main";
 
+// Face transitions dim the backlight (level 255 = the configured brightness).
+static void set_brightness(uint8_t level)
+{
+    board_backlight_set((uint8_t)(CONFIG_CLOCK_BACKLIGHT_PERCENT * level / 255));
+}
+
 void app_main(void)
 {
     const esp_app_desc_t *app = esp_app_get_description();
@@ -33,6 +39,7 @@ void app_main(void)
     radar_configure(atof(CONFIG_CLOCK_RADAR_LAT), atof(CONFIG_CLOCK_RADAR_LON), CONFIG_CLOCK_RADAR_RANGE_KM);
 
     lvgl_port_lock(0);
+    clock_ui_set_brightness_cb(set_brightness);
     clock_ui_start(settings_get_face(), settings_set_face);
     lvgl_port_unlock();
 
