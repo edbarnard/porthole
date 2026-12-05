@@ -25,6 +25,8 @@ typedef struct clock_face {
     void (*update)(const struct tm *now, int millis);
     // Forget references to objects; LVGL deletes them with the screen.
     void (*destroy)(void);
+    // Optional: a vertical swipe (LV_DIR_TOP or LV_DIR_BOTTOM). Left/right always switch faces.
+    void (*gesture)(lv_dir_t dir);
 } clock_face_t;
 
 // Helpers for faces that draw their own graphics (see face_analog.c).

@@ -7,3 +7,6 @@ CONFIG_CLOCK_WIFI_PASSWORD="your-password"
 CONFIG_CLOCK_OTA_TOKEN="change-me"
 # POSIX TZ string, see https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
 CONFIG_CLOCK_TIMEZONE="PST8PDT,M3.2.0,M11.1.0"
+# Radar face centre (decimal degrees). Sent to opendata.adsb.fi; empty disables the radar.
+CONFIG_CLOCK_RADAR_LAT=""
+CONFIG_CLOCK_RADAR_LON=""

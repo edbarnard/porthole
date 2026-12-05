@@ -15,8 +15,11 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <math.h>
+
 #include "clock_ui.h"
 #include "lvgl.h"
+#include "radar.h"
 
 static double s_speed = 1.0;
 static double s_offset_s;    // simulated - real, at program start
@@ -68,6 +71,43 @@ static int save_screenshot(const char *path)
     fclose(f);
     lv_draw_buf_destroy(snap);
     return 0;
+}
+
+// Synthetic air traffic for the radar face: aircraft on straight lines through the
+// area around a made-up home position, pushed every 5 s like the device's fetcher.
+#define SIM_LAT 47.0
+#define SIM_LON 8.0
+#define SIM_AIRCRAFT 22
+
+static void sim_traffic(lv_timer_t *t)
+{
+    (void)t;
+    static const char *const AIRLINES[] = {"SWR", "DLH", "EZY", "AFR", "UAE", "BAW", "KLM", "RYR"};
+    static const char *const TYPES[] = {"A320", "B738", "A21N", "B77W", "A388", "E190", "CRJ9", "C172"};
+    radar_aircraft_t ac[SIM_AIRCRAFT];
+    double now_s = real_now();
+    for (int i = 0; i < SIM_AIRCRAFT; i++) {
+        unsigned h = (unsigned)i * 2654435761u;
+        float track = (float)(h % 360);
+        float gs = (i % 8 == 7) ? 110.0f : 250.0f + (float)((h >> 9) % 230);
+        float cross_km = (float)((int)((h >> 3) % 70) - 35);  // passes this far from home
+        float period_s = 120.0f / (gs * 1.852f / 3600.0f);  // seconds to cross 120 km
+        float along_km = fmodf((float)now_s + (float)((h >> 5) % 1000), period_s) / period_s * 120.0f - 60.0f;
+        float th = track * (float)M_PI / 180.0f;
+        float x = sinf(th) * along_km + cosf(th) * cross_km;
+        float y = cosf(th) * along_km - sinf(th) * cross_km;
+        radar_aircraft_t *a = &ac[i];
+        memset(a, 0, sizeof(*a));
+        snprintf(a->callsign, sizeof(a->callsign), "%s%u", AIRLINES[i % 8], 100 + (h >> 7) % 900);
+        snprintf(a->type, sizeof(a->type), "%s", TYPES[i % 8]);
+        a->lat = SIM_LAT + y / 110.574;
+        a->lon = SIM_LON + x / (111.320 * cos(SIM_LAT * M_PI / 180.0));
+        a->track_deg = track;
+        a->gs_kt = gs;
+        a->alt_ft = (i % 8 == 7) ? 3500 : (int32_t)(1500 + (h >> 11) % 40000);
+        a->age_s = 0.5f;
+    }
+    radar_set_traffic(ac, SIM_AIRCRAFT);
 }
 
 // Dark ring outside the 480 px circle, so the window looks like the round panel.
@@ -122,6 +162,10 @@ int main(int argc, char **argv)
     lv_display_t *disp = lv_sdl_window_create(480, 480);
     lv_sdl_window_set_title(disp, "clock sim");
     lv_sdl_mouse_create();
+
+    radar_configure(SIM_LAT, SIM_LON, 30);
+    sim_traffic(NULL);
+    lv_timer_create(sim_traffic, 5000, NULL);
 
     clock_ui_set_time_source(sim_time);
     clock_ui_start(face, NULL);

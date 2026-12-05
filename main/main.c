@@ -1,6 +1,9 @@
 #include "app.h"
 #include "board.h"
 #include "clock_ui.h"
+#include "radar.h"
+
+#include <stdlib.h>
 
 #include "esp_app_desc.h"
 #include "esp_log.h"
@@ -27,6 +30,8 @@ void app_main(void)
     board_backlight_set(0);
     display_start();
 
+    radar_configure(atof(CONFIG_CLOCK_RADAR_LAT), atof(CONFIG_CLOCK_RADAR_LON), CONFIG_CLOCK_RADAR_RANGE_KM);
+
     lvgl_port_lock(0);
     clock_ui_start(settings_get_face(), settings_set_face);
     lvgl_port_unlock();
@@ -37,5 +42,6 @@ void app_main(void)
     net_start();
     timekeeping_start_sntp();
     ota_server_start();
+    radar_fetch_start();
     ota_confirm_when_healthy();
 }

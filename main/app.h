@@ -23,3 +23,6 @@ void ota_confirm_when_healthy(void);
 void settings_init(void);
 int settings_get_face(void);
 void settings_set_face(int index);
+
+// radar_fetch.c: polls adsb.fi for aircraft while the radar face is shown.
+void radar_fetch_start(void);
