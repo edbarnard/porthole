@@ -9,10 +9,11 @@ Wi-Fi updates (OTA) with automatic rollback · a desktop simulator for designing
 
 ## Faces
 
-![The six faces](docs/screenshots/all-faces.png)
+![The seven faces](docs/screenshots/all-faces.png)
 
 Swipe left or right to switch faces. From the top left: analog, seven-segment, Earth time in
-D'Ni numerals, true D'Ni time, Earth time with seconds in D'Ni numerals, and a flight radar.
+D'Ni numerals, true D'Ni time, Earth time with seconds in D'Ni numerals, a flight radar, and a
+classic Mac desktop with a dogcow wandering along the bottom.
 These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has each face on its own.
 
 ## Layout
@@ -22,7 +23,8 @@ main/                 firmware app: boot, LVGL glue, Wi-Fi/mDNS, time, OTA, sett
 components/board/     board hardware: I2C, IO expander, ST7701S panel, touch, RTC, backlight
 components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simulator
   src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer
-  src/faces/*.c         one file per face (face_radar.c is a flight radar, not a clock)
+  src/faces/*.c         one file per face (face_radar.c is a flight radar, not a clock;
+                        face_mac.c draws pixel art into a canvas)
 sim/                  SDL desktop simulator (same LVGL version and fonts)
 tools/ota.sh          push a build to the clock over Wi-Fi
 partitions.csv        2 × 4 MB app slots (OTA), 7 MB "assets" partition (LittleFS, not used yet)
