@@ -5,3 +5,5 @@ sdkconfig
 sdkconfig.old
 sdkconfig.defaults.local
 .DS_Store
+hardware/ref/*.stp
+*.FCBak
