@@ -9,12 +9,13 @@ Wi-Fi updates (OTA) with automatic rollback · a desktop simulator for designing
 
 ## Faces
 
-![The eight faces](docs/screenshots/all-faces.png)
+![The ten faces](docs/screenshots/all-faces.png)
 
 Swipe left or right to switch faces. From the top left: analog, seven-segment, Earth time in
 D'Ni numerals, true D'Ni time, Earth time with seconds in D'Ni numerals, a flight radar, a
-classic Mac desktop with a dogcow wandering along the bottom, and a snowy Christmas tree
-with twinkling lights and a countdown to Christmas.
+classic Mac desktop with a dogcow wandering along the bottom, a snowy Christmas tree
+with twinkling lights and a countdown to Christmas, today's phase of the Moon, and a
+starship console with a stardate.
 These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has each face on its own.
 
 ## Layout
@@ -26,7 +27,8 @@ components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simul
   src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer
   src/faces/*.c         one file per face (face_radar.c is a flight radar, not a clock;
                         face_mac.c draws pixel art into a canvas; face_xmas.c draws its
-                        scene once into a canvas and animates snow over it)
+                        scene once into a canvas and animates snow over it; face_moon.c
+                        renders the lit Moon from a generated surface map)
 sim/                  SDL desktop simulator (same LVGL version and fonts)
 tools/ota.sh          push a build to the clock over Wi-Fi
 partitions.csv        2 × 4 MB app slots (OTA), 7 MB "assets" partition (LittleFS, not used yet)
@@ -115,6 +117,7 @@ cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
 sim/build/clock_sim                          # drag left/right to switch faces
 sim/build/clock_sim --face 1 --start 23:59:50 --speed 10
 sim/build/clock_sim --face 0 --screenshot analog.ppm
+sim/build/clock_sim --face 8 --date 2026-12-24      # any date, e.g. to check the Moon
 ```
 
 `sim/build` sits inside the Dropbox folder. To stop Dropbox syncing it, build somewhere
