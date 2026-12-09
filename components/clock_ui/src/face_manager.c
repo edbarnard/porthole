@@ -1,7 +1,9 @@
 #include "clock_ui.h"
 #include "clock_face.h"
 
+#include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 
 extern const clock_face_t face_analog;
 extern const clock_face_t face_segments;
@@ -18,9 +20,13 @@ static const clock_face_t *const s_faces[] = {
     &face_dni_time,
     &face_dni_seconds,
     &face_radar,
-    &face_mac,  // new faces go at the end: the saved face is stored by index
+    &face_mac,
 };
 #define FACE_COUNT ((int)(sizeof(s_faces) / sizeof(s_faces[0])))
+
+// Swipe order: indexes into s_faces. Faces left out are hidden.
+static int s_order[FACE_COUNT];
+static int s_order_len;
 
 static int s_current = -1;
 static lv_timer_t *s_timer;
@@ -55,10 +61,18 @@ static void gesture_cb(lv_event_t *e)
 {
     (void)e;
     lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
-    if (dir == LV_DIR_LEFT) {
-        clock_ui_set_face(s_current + 1);
-    } else if (dir == LV_DIR_RIGHT) {
-        clock_ui_set_face(s_current - 1);
+    if (dir == LV_DIR_LEFT || dir == LV_DIR_RIGHT) {
+        int step = dir == LV_DIR_LEFT ? 1 : -1;
+        int pos = -1;
+        for (int i = 0; i < s_order_len; i++) {
+            if (s_order[i] == s_current) {
+                pos = i;
+            }
+        }
+        if (pos < 0) {  // showing a face that has since been hidden
+            pos = step > 0 ? -1 : 0;
+        }
+        clock_ui_set_face(s_order[((pos + step) % s_order_len + s_order_len) % s_order_len]);
     } else if (s_faces[s_current]->gesture) {
         s_faces[s_current]->gesture(dir);
     }
@@ -155,8 +169,52 @@ void clock_ui_set_brightness_cb(clock_ui_brightness_cb_t cb)
     s_brightness = cb;
 }
 
+void clock_ui_set_order(const int *faces, int n)
+{
+    s_order_len = 0;
+    for (int i = 0; faces && i < n; i++) {
+        bool dup = false;
+        for (int j = 0; j < s_order_len; j++) {
+            dup |= s_order[j] == faces[i];
+        }
+        if (faces[i] >= 0 && faces[i] < FACE_COUNT && !dup) {
+            s_order[s_order_len++] = faces[i];
+        }
+    }
+    if (s_order_len == 0) {
+        for (int i = 0; i < FACE_COUNT; i++) {
+            s_order[i] = i;
+        }
+        s_order_len = FACE_COUNT;
+    }
+    if (s_current >= 0 && !clock_ui_face_shown(s_current)) {
+        clock_ui_set_face(s_order[0]);
+    }
+}
+
+bool clock_ui_face_shown(int index)
+{
+    for (int i = 0; i < s_order_len; i++) {
+        if (s_order[i] == index) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int clock_ui_current_face(void)
+{
+    return s_pending >= 0 ? s_pending : s_current;
+}
+
 void clock_ui_start(int initial_face, clock_ui_face_changed_cb_t on_change)
 {
+    if (s_order_len == 0) {
+        clock_ui_set_order(NULL, 0);
+    }
+    if (!clock_ui_face_shown(initial_face)) {
+        initial_face = s_order[0];
+    }
     s_on_change = on_change;
     if (!s_time_source) {
         s_time_source = default_time_source;
@@ -178,4 +236,19 @@ int clock_ui_face_count(void)
 const char *clock_ui_face_name(int index)
 {
     return (index >= 0 && index < FACE_COUNT) ? s_faces[index]->name : NULL;
+}
+
+const char *clock_ui_face_title(int index)
+{
+    return (index >= 0 && index < FACE_COUNT) ? s_faces[index]->title : NULL;
+}
+
+int clock_ui_face_find(const char *name)
+{
+    for (int i = 0; name && i < FACE_COUNT; i++) {
+        if (strcmp(s_faces[i]->name, name) == 0) {
+            return i;
+        }
+    }
+    return -1;
 }

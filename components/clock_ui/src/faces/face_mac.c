@@ -497,6 +497,7 @@ static void destroy(void)
 
 const clock_face_t face_mac = {
     .name = "mac",
+    .title = "Classic Mac",
     .period_ms = TICK_MS,
     .create = create,
     .update = update,

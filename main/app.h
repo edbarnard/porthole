@@ -22,7 +22,14 @@ esp_err_t settings_save(const clock_config_t *cfg);
 bool settings_has_admin(void);
 bool settings_check_admin(const char *password);
 esp_err_t settings_set_admin(const char *password);
-int settings_get_face(void);
+void settings_clear_admin(void);
+// Faces are face_manager indexes here; NVS keeps their names.
+#define FACE_LIST_LEN 160
+int settings_face_order(int *faces, int max);  // swipe order; 0 = all faces
+void settings_set_face_order(const int *faces, int n);
+int settings_get_start_face(void);  // face to start on, or -1: the last one shown
+void settings_set_start_face(int index);
+int settings_get_face(void);        // the last one shown
 void settings_set_face(int index);
 int settings_get_radar_km(void);
 void settings_set_radar_km(int km);

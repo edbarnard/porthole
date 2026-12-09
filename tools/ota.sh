@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Push a firmware build to the clock over Wi-Fi.
 #   tools/ota.sh [host] [path/to/clock.bin]
-# Needs the clock's admin password (set on its settings page): from $CLOCK_ADMIN_PASSWORD,
-# or asked for.
+# If the clock has an admin password (set on its settings page), it comes from
+# $CLOCK_ADMIN_PASSWORD or is asked for.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,14 +13,17 @@ if [[ ! -f "$BIN" ]]; then
     echo "No firmware at $BIN; run 'idf.py build' first" >&2
     exit 1
 fi
+STATUS="$(curl -fsS --max-time 10 "http://$HOST/status" || echo 'unreachable')"
+echo "Device now runs: $STATUS"
+
 PASSWORD="${CLOCK_ADMIN_PASSWORD:-}"
-if [[ -z "$PASSWORD" ]]; then
-    read -rsp "Admin password for $HOST: " PASSWORD
+# Ask unless the clock says it has no password (when unreachable, ask to be safe).
+if [[ -z "$PASSWORD" && "$STATUS" != *'"admin":false'* ]]; then
+    read -rsp "Admin password for $HOST (Enter if none): " PASSWORD
     echo
 fi
-
-echo "Device now runs: $(curl -fsS --max-time 5 "http://$HOST/status" || echo 'unreachable')"
 echo "Uploading $BIN ($(wc -c < "$BIN" | tr -d ' ') bytes) to $HOST ..."
 # The password goes in a header file on stdin, so it doesn't show up in `ps`.
 printf 'X-OTA-Token: %s\n' "$PASSWORD" |
-    curl -fsS --max-time 120 -H @- --data-binary @"$BIN" "http://$HOST/ota"
+    curl -sS --fail-with-body --max-time 120 -H @- --data-binary @"$BIN" "http://$HOST/ota" ||
+    { echo >&2; echo "Upload refused or failed (the clock's reason is above)." >&2; exit 1; }

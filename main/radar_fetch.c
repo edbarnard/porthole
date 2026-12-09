@@ -171,10 +171,6 @@ static void fetch_once(void)
 {
     double lat, lon;
     radar_location(&lat, &lon);
-    if (lat == 0.0 && lon == 0.0) {   // never set on the settings page
-        show_status("Set location");
-        return;
-    }
     float dist_nm = radar_fetch_radius_km() / 1.852f;
     char url[128];
     snprintf(url, sizeof(url), "https://opendata.adsb.fi/api/v3/lat/%.4f/lon/%.4f/dist/%.0f", lat, lon,

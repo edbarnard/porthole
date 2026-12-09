@@ -45,7 +45,10 @@ void app_main(void)
 
     lvgl_port_lock(0);
     clock_ui_set_brightness_cb(set_brightness);
-    clock_ui_start(settings_get_face(), settings_set_face);
+    int order[16];
+    clock_ui_set_order(order, settings_face_order(order, 16));
+    int start = settings_get_start_face();
+    clock_ui_start(start >= 0 ? start : settings_get_face(), settings_set_face);
     clock_ui_set_hold_cb(SETUP_HOLD_MS, net_request_setup);
     lvgl_port_unlock();
 

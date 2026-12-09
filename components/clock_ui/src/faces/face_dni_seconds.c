@@ -118,6 +118,7 @@ static void destroy(void)
 
 const clock_face_t face_dni_seconds = {
     .name = "dni-seconds",
+    .title = "D'ni numerals with seconds",
     .period_ms = 33,
     .create = create,
     .update = update,

@@ -172,6 +172,7 @@ static void destroy(void)
 
 const clock_face_t face_segments = {
     .name = "segments",
+    .title = "Seven-segment",
     .period_ms = 100,
     .create = create,
     .update = update,

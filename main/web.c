@@ -1,11 +1,12 @@
 // The clock's web server.
 //
-//   GET  /         settings page (Wi-Fi, time zone, radar location, admin password)
+//   GET  /         settings page (faces, Wi-Fi, time zone, radar location, admin password)
 //   POST /save     save the settings; in setup mode, test the Wi-Fi first
+//   POST /faces    which faces to show, their order and the start face (applied at once)
 //   GET  /result   progress of that test (setup mode)
 //   POST /reset    factory reset
 //   GET  /status   JSON: project, version, partition, uptime, memory, setup mode
-//   POST /ota      firmware upload (ota.c), header "X-OTA-Token: <admin password>"
+//   POST /ota      firmware upload (ota.c), header "X-OTA-Token: <admin password>" if one is set
 //
 // The settings page needs the admin password (HTTP Basic auth, any user name), except in
 // setup mode, which only someone at the clock can start, and before a password is set.
@@ -144,6 +145,32 @@ static void form_get(const char *body, const char *key, char *out, size_t len)
     }
 }
 
+// Read a form body (at most MAX_FORM bytes) into a new string; NULL on error.
+static char *read_body(httpd_req_t *req)
+{
+    if (req->content_len == 0 || req->content_len > MAX_FORM) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad form");
+        return NULL;
+    }
+    char *body = calloc(1, req->content_len + 1);
+    if (!body) {
+        return NULL;
+    }
+    size_t got = 0;
+    while (got < req->content_len) {
+        int n = httpd_req_recv(req, body + got, req->content_len - got);
+        if (n == HTTPD_SOCK_ERR_TIMEOUT) {
+            continue;
+        }
+        if (n <= 0) {
+            free(body);
+            return NULL;
+        }
+        got += (size_t)n;
+    }
+    return body;
+}
+
 static void restart_task(void *arg)
 {
     vTaskDelay(pdMS_TO_TICKS((uint32_t)(uintptr_t)arg));
@@ -209,7 +236,10 @@ static void page_start(httpd_req_t *req, const char *refresh)
              "button{margin:.6em 0;padding:.7em 1.4em;font-size:1em;border:0;border-radius:6px;background:#2a7;color:#fff}"
              ".danger{background:#933}.note{color:#999;font-size:.85em;margin:.3em 0}"
              ".msg{background:#2a2410;border-left:4px solid #db3;padding:.6em .8em;margin:1em 0}"
-             ".ok{background:#10261a;border-left-color:#3b7}</style></head><body><h1>Clock settings</h1>");
+             ".ok{background:#10261a;border-left-color:#3b7}"
+             ".face{display:flex;align-items:center;gap:.4em;border-bottom:1px solid #2a2a2a}"
+             ".face label{flex:1;margin:.5em 0}.face input{width:auto;margin-right:.5em}"
+             ".face button{margin:.25em 0;padding:.3em .8em;background:#333}</style></head><body><h1>Clock settings</h1>");
 }
 
 static void page_end(httpd_req_t *req)
@@ -219,16 +249,69 @@ static void page_end(httpd_req_t *req)
     put(req, NULL);
 }
 
-static void settings_page(httpd_req_t *req, const clock_config_t *c, const char *msg)
+static void faces_form(httpd_req_t *req)
+{
+    int order[16];
+    int n = settings_face_order(order, 16);
+    int count = clock_ui_face_count();
+    if (n == 0) {  // nothing saved: all faces, built-in order
+        for (n = 0; n < count && n < 16; n++) {
+            order[n] = n;
+        }
+    }
+    put(req, "<form method=\"post\" action=\"/faces\"><fieldset><legend>Faces</legend>"
+             "<p class=\"note\">Swiping goes through the ticked faces in this order.</p><div>");
+    // The shown faces in their order, then the hidden ones.
+    for (int k = 0; k < count; k++) {
+        bool shown = k < n;
+        int i = k;
+        if (shown) {
+            i = order[k];
+        } else {
+            // the (k - n)th face that isn't in the order
+            int skip = k - n;
+            for (i = 0; i < count; i++) {
+                bool in = false;
+                for (int j = 0; j < n; j++) {
+                    in |= order[j] == i;
+                }
+                if (!in && skip-- == 0) {
+                    break;
+                }
+            }
+        }
+        putf(req, "<div class=\"face\"><label><input type=\"checkbox\" name=\"f\" value=\"%s\"%s>",
+             clock_ui_face_name(i), shown ? " checked" : "");
+        put_esc(req, clock_ui_face_title(i));
+        put(req, "</label><button type=\"button\" onclick=\"mv(this,-1)\" aria-label=\"Move up\">&uarr;</button>"
+                 "<button type=\"button\" onclick=\"mv(this,1)\" aria-label=\"Move down\">&darr;</button></div>");
+    }
+    int start = settings_get_start_face();
+    putf(req, "</div><label>After a restart, show</label><select name=\"start\">"
+              "<option value=\"\"%s>The face that was showing</option>", start < 0 ? " selected" : "");
+    for (int i = 0; i < count; i++) {
+        putf(req, "<option value=\"%s\"%s>", clock_ui_face_name(i), i == start ? " selected" : "");
+        put_esc(req, clock_ui_face_title(i));
+        put(req, "</option>");
+    }
+    put(req, "</select><button>Save faces</button></fieldset></form>"
+             "<script>function mv(b,d){var r=b.parentNode,p=r.parentNode,"
+             "o=d<0?r.previousElementSibling:r.nextElementSibling;"
+             "if(o)p.insertBefore(d<0?r:o,d<0?o:r)}</script>");
+}
+
+static void settings_page(httpd_req_t *req, const clock_config_t *c, const char *msg, bool ok)
 {
     page_start(req, NULL);
     if (msg) {
-        put(req, "<div class=\"msg\">");
+        put(req, ok ? "<div class=\"msg ok\">" : "<div class=\"msg\">");
         put_esc(req, msg);
         put(req, "</div>");
     }
     if (net_in_setup()) {
         put(req, "<p>Choose the Wi-Fi network the clock should use. It checks the password before saving.</p>");
+    } else {
+        faces_form(req);
     }
     put(req, "<form method=\"post\" action=\"/save\"><fieldset><legend>Wi-Fi</legend><label>Network</label>");
 
@@ -285,9 +368,13 @@ static void settings_page(httpd_req_t *req, const clock_config_t *c, const char 
               "placeholder=\"%s\"><label>Again</label>"
               "<input name=\"admin2\" type=\"password\" maxlength=\"64\" autocomplete=\"new-password\">",
          has_admin ? "(unchanged)" : "New password");
-    putf(req, "<p class=\"note\">%s Protects this page and firmware uploads. If you forget it, hold the clock's "
+    if (has_admin) {
+        put(req, "<label class=\"face\"><input type=\"checkbox\" name=\"noadmin\" value=\"1\">"
+                 "Remove the password</label>");
+    }
+    putf(req, "<p class=\"note\">%s Optional. Protects this page and firmware uploads. If you forget it, hold the clock's "
               "screen for 8 seconds to open setup.</p></fieldset>",
-         has_admin ? "" : "Not set yet: anyone on your network can open this page.");
+         has_admin ? "" : "Not set: anyone on your network can change settings and update the firmware.");
 
     put(req, net_in_setup() ? "<button>Connect and save</button></form>" : "<button>Save and restart</button></form>");
     if (!net_in_setup()) {
@@ -318,7 +405,9 @@ static esp_err_t root_get(httpd_req_t *req)
     }
     clock_config_t c;
     settings_load(&c);
-    settings_page(req, &c, NULL);
+    char q[16] = "";
+    bool saved = httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK && strcmp(q, "saved=faces") == 0;
+    settings_page(req, &c, saved ? "Faces saved." : NULL, true);
     return ESP_OK;
 }
 
@@ -365,31 +454,15 @@ static esp_err_t save_post(httpd_req_t *req)
         redirect(req, "/result");
         return ESP_OK;
     }
-    if (req->content_len == 0 || req->content_len > MAX_FORM) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad form");
-        return ESP_FAIL;
-    }
-    char *body = calloc(1, req->content_len + 1);
+    char *body = read_body(req);
     if (!body) {
         return ESP_FAIL;
-    }
-    size_t got = 0;
-    while (got < req->content_len) {
-        int n = httpd_req_recv(req, body + got, req->content_len - got);
-        if (n == HTTPD_SOCK_ERR_TIMEOUT) {
-            continue;
-        }
-        if (n <= 0) {
-            free(body);
-            return ESP_FAIL;
-        }
-        got += (size_t)n;
     }
 
     clock_config_t cur, c;
     settings_load(&cur);
     c = cur;
-    char ssid[33], pass[65], tzsel[64], tz[64], admin[65], admin2[65];
+    char ssid[33], pass[65], tzsel[64], tz[64], admin[65], admin2[65], noadmin[4];
     form_get(body, "ssid", ssid, sizeof(ssid));
     form_get(body, "pass", pass, sizeof(pass));
     form_get(body, "tzsel", tzsel, sizeof(tzsel));
@@ -398,6 +471,7 @@ static esp_err_t save_post(httpd_req_t *req)
     form_get(body, "lon", c.lon, sizeof(c.lon));
     form_get(body, "admin", admin, sizeof(admin));
     form_get(body, "admin2", admin2, sizeof(admin2));
+    form_get(body, "noadmin", noadmin, sizeof(noadmin));
     memset(body, 0, req->content_len);
     free(body);
 
@@ -418,6 +492,8 @@ static esp_err_t save_post(httpd_req_t *req)
         err = "Choose a time zone, or enter a POSIX TZ string.";
     } else if ((c.lat[0] || c.lon[0]) && !(parse_coord(c.lat, 90) && parse_coord(c.lon, 180))) {
         err = "Enter both latitude (-90 to 90) and longitude (-180 to 180) as decimal degrees, or leave both empty.";
+    } else if (noadmin[0] && admin[0]) {
+        err = "Either enter a new admin password or tick \"Remove the password\", not both.";
     } else if (strcmp(admin, admin2) != 0) {
         err = "The two admin passwords don't match.";
     } else if (admin[0] && strlen(admin) < 4) {
@@ -427,7 +503,7 @@ static esp_err_t save_post(httpd_req_t *req)
     memset(admin2, 0, sizeof(admin2));
     if (err) {
         memset(admin, 0, sizeof(admin));
-        settings_page(req, &c, err);
+        settings_page(req, &c, err, false);
         return ESP_OK;
     }
 
@@ -447,6 +523,8 @@ static esp_err_t save_post(httpd_req_t *req)
     settings_save(&c);
     if (admin[0]) {
         settings_set_admin(admin);
+    } else if (noadmin[0]) {
+        settings_clear_admin();
     }
     memset(admin, 0, sizeof(admin));
     ESP_LOGI(TAG, "Settings saved; restarting");
@@ -475,13 +553,70 @@ static esp_err_t result_get(httpd_req_t *req)
         char msg[160];  // ssid (32) + why (80) + text
         snprintf(msg, sizeof(msg), "Couldn't join \"%s\": %s", s_try.cfg.ssid, s_try.why);
         s_try.state = TRY_IDLE;
-        settings_page(req, &s_try.cfg, msg);
+        settings_page(req, &s_try.cfg, msg, false);
         break;
     }
     default:
         redirect(req, "/");
         break;
     }
+    return ESP_OK;
+}
+
+// Every value of key `f`, in the order the form sent them (the order on the page).
+static int form_faces(const char *body, int *faces, int max)
+{
+    int n = 0;
+    for (const char *p = body; p && *p && n < max;) {
+        const char *end = strchr(p, '&');
+        size_t len = end ? (size_t)(end - p) : strlen(p);
+        if (len > 2 && len < 40 && p[0] == 'f' && p[1] == '=') {
+            char raw[40], name[40];
+            memcpy(raw, p + 2, len - 2);
+            raw[len - 2] = '\0';
+            url_decode(raw, name, sizeof(name));
+            int i = clock_ui_face_find(name);
+            if (i >= 0) {
+                faces[n++] = i;
+            }
+        }
+        p = end ? end + 1 : NULL;
+    }
+    return n;
+}
+
+static esp_err_t faces_post(httpd_req_t *req)
+{
+    if (!authorized(req)) {
+        return ESP_OK;
+    }
+    char *body = read_body(req);
+    if (!body) {
+        return ESP_FAIL;
+    }
+    int order[16];
+    int n = form_faces(body, order, 16);
+    char start[24];
+    form_get(body, "start", start, sizeof(start));
+    free(body);
+    if (n == 0) {
+        clock_config_t c;
+        settings_load(&c);
+        settings_page(req, &c, "Tick at least one face.", false);
+        return ESP_OK;
+    }
+    // All faces in the built-in order is saved as "all", so faces added later show up too.
+    bool builtin = n == clock_ui_face_count();
+    for (int i = 0; builtin && i < n; i++) {
+        builtin = order[i] == i;
+    }
+    settings_set_face_order(order, builtin ? 0 : n);
+    settings_set_start_face(clock_ui_face_find(start));
+    lvgl_port_lock(0);
+    clock_ui_set_order(order, n);
+    lvgl_port_unlock();
+    ESP_LOGI(TAG, "Faces saved (%d shown)", n);
+    redirect(req, "/?saved=faces");
     return ESP_OK;
 }
 
@@ -507,10 +642,10 @@ static esp_err_t status_get(httpd_req_t *req)
     char body[400];
     snprintf(body, sizeof(body),
              "{\"project\":\"%s\",\"version\":\"%s\",\"idf\":\"%s\",\"partition\":\"%s\",\"uptime_s\":%lld,"
-             "\"setup\":%s,\"internal_kb\":{\"free\":%u,\"min_free\":%u,\"largest\":%u},"
+             "\"setup\":%s,\"admin\":%s,\"internal_kb\":{\"free\":%u,\"min_free\":%u,\"largest\":%u},"
              "\"psram_kb\":{\"free\":%u,\"min_free\":%u}}\n",
              app->project_name, app->version, app->idf_ver, running->label, esp_timer_get_time() / 1000000,
-             net_in_setup() ? "true" : "false", (unsigned)(heap_caps_get_free_size(in) / 1024),
+             net_in_setup() ? "true" : "false", settings_has_admin() ? "true" : "false", (unsigned)(heap_caps_get_free_size(in) / 1024),
              (unsigned)(heap_caps_get_minimum_free_size(in) / 1024),
              (unsigned)(heap_caps_get_largest_free_block(in) / 1024),
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
@@ -546,6 +681,7 @@ void web_start(void)
     static const httpd_uri_t uris[] = {
         {.uri = "/", .method = HTTP_GET, .handler = root_get},
         {.uri = "/save", .method = HTTP_POST, .handler = save_post},
+        {.uri = "/faces", .method = HTTP_POST, .handler = faces_post},
         {.uri = "/result", .method = HTTP_GET, .handler = result_get},
         {.uri = "/reset", .method = HTTP_POST, .handler = reset_post},
         {.uri = "/status", .method = HTTP_GET, .handler = status_get},
