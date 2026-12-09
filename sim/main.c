@@ -7,6 +7,7 @@
 //   --speed X       run the clock X times faster (e.g. 60 = a minute per second)
 //   --screenshot F  render for a moment, save the screen to F (.ppm) and exit
 //   --setup         show the Wi-Fi setup panel (as on a fresh clock)
+//   --address IP    show where the settings are, as the device does after connecting
 //
 // Drag left/right with the mouse to switch faces, as you would swipe on the device.
 // Hold the mouse button for 8 s to see the setup panel (it goes away after 10 s).
@@ -64,17 +65,29 @@ static int save_screenshot(const char *path)
         lv_draw_buf_destroy(snap);
         return -1;
     }
+    // Captions on the top layer (e.g. --address) go over the face.
+    lv_draw_buf_t *top = s_panel_shown ? NULL : lv_snapshot_take(lv_layer_top(), LV_COLOR_FORMAT_ARGB8888);
     uint32_t w = snap->header.w, h = snap->header.h;
     fprintf(f, "P6\n%u %u\n255\n", w, h);
     for (uint32_t y = 0; y < h; y++) {
         const uint8_t *row = snap->data + y * snap->header.stride;
+        const uint8_t *trow = top ? top->data + y * top->header.stride : NULL;
         for (uint32_t x = 0; x < w; x++) {
             const uint8_t *px = row + x * 3;  // LVGL stores RGB888 as B, G, R
-            const uint8_t rgb[3] = {px[2], px[1], px[0]};
+            uint8_t rgb[3] = {px[2], px[1], px[0]};
+            if (trow) {
+                const uint8_t *t = trow + x * 4;  // B, G, R, A
+                for (int c = 0; c < 3; c++) {
+                    rgb[c] = (uint8_t)((t[2 - c] * t[3] + rgb[c] * (255 - t[3])) / 255);
+                }
+            }
             fwrite(rgb, 1, 3, f);
         }
     }
     fclose(f);
+    if (top) {
+        lv_draw_buf_destroy(top);
+    }
     lv_draw_buf_destroy(snap);
     return 0;
 }
@@ -175,6 +188,7 @@ int main(int argc, char **argv)
     int face = 0;
     bool setup = false;
     const char *screenshot = NULL;
+    const char *address = NULL;
     s_real_start = real_now();
 
     for (int i = 1; i < argc; i++) {
@@ -184,6 +198,8 @@ int main(int argc, char **argv)
             s_speed = atof(argv[++i]);
         } else if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) {
             screenshot = argv[++i];
+        } else if (!strcmp(argv[i], "--address") && i + 1 < argc) {
+            address = argv[++i];
         } else if (!strcmp(argv[i], "--setup")) {
             setup = true;
         } else if (!strcmp(argv[i], "--start") && i + 1 < argc) {
@@ -200,7 +216,7 @@ int main(int argc, char **argv)
             lt.tm_sec = s;
             s_offset_s = (double)mktime(&lt) - s_real_start;
         } else {
-            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--speed X] [--screenshot F.ppm] [--setup]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--speed X] [--screenshot F.ppm] [--setup] [--address IP]\n", argv[0]);
             return 1;
         }
     }
@@ -222,6 +238,12 @@ int main(int argc, char **argv)
     clock_ui_set_hold_cb(8000, on_hold);
     if (setup) {
         show_setup();
+    }
+    if (address) {  // as the device does when it connects
+        char text[96];
+        snprintf(text, sizeof(text), "Access settings at:\nhttp://clock.local\nhttp://%s", address);
+        clock_ui_set_address(text);
+        clock_ui_show_toast(text, 10000);
     }
     add_round_mask();
 

@@ -42,6 +42,26 @@ static char s_ap_ssid[33];
 static char s_ip[16];
 static net_scan_t s_scan;
 
+#define ADDRESS_TOAST_MS 10000
+
+// Put the address on screen (clock.local doesn't resolve on every network): for a few
+// seconds after the first connection or a new address, and in the hold-for-setup hint.
+static void show_address(void)
+{
+    static char shown[16];
+    char url[96];
+    snprintf(url, sizeof(url), "Access settings at:\nhttp://%s.local\nhttp://%s", CONFIG_CLOCK_HOSTNAME, s_ip);
+    if (!lvgl_port_lock(1000)) {
+        return;  // don't hold up the event loop if the UI is busy
+    }
+    clock_ui_set_address(url);
+    if (!s_setup && strcmp(shown, s_ip) != 0) {  // setup shows its own "Connected" panel
+        strlcpy(shown, s_ip, sizeof(shown));
+        clock_ui_show_toast(url, ADDRESS_TOAST_MS);
+    }
+    lvgl_port_unlock();
+}
+
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
@@ -62,6 +82,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&ev->ip_info.ip));
         ESP_LOGI(TAG, "Connected, IP %s (http://%s.local/)", s_ip, CONFIG_CLOCK_HOSTNAME);
         xEventGroupSetBits(s_events, CONNECTED_BIT);
+        show_address();
     }
 }
 
