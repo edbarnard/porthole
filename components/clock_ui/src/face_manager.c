@@ -12,6 +12,7 @@ extern const clock_face_t face_dni_time;
 extern const clock_face_t face_dni_seconds;
 extern const clock_face_t face_radar;
 extern const clock_face_t face_mac;
+extern const clock_face_t face_xmas;
 
 static const clock_face_t *const s_faces[] = {
     &face_analog,
@@ -21,6 +22,7 @@ static const clock_face_t *const s_faces[] = {
     &face_dni_seconds,
     &face_radar,
     &face_mac,
+    &face_xmas,
 };
 #define FACE_COUNT ((int)(sizeof(s_faces) / sizeof(s_faces[0])))
 
