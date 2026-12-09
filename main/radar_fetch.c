@@ -25,6 +25,7 @@ static const char *TAG = "radar";
 #define MAX_BODY (512 * 1024)
 
 static radar_aircraft_t s_ac[RADAR_MAX_AIRCRAFT];
+static int s_saved_km;
 
 // The response and its parsed tree can be a few hundred KB: keep them in PSRAM.
 static void *psram_malloc(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM); }
@@ -170,6 +171,10 @@ static void fetch_once(void)
 {
     double lat, lon;
     radar_location(&lat, &lon);
+    if (lat == 0.0 && lon == 0.0) {   // never set on the settings page
+        show_status("Set location");
+        return;
+    }
     float dist_nm = radar_fetch_radius_km() / 1.852f;
     char url[128];
     snprintf(url, sizeof(url), "https://opendata.adsb.fi/api/v3/lat/%.4f/lon/%.4f/dist/%.0f", lat, lon,
@@ -214,6 +219,10 @@ static void radar_task(void *arg)
             continue;
         }
         uint32_t gen = radar_generation();
+        if (gen != last_gen && radar_range_km() != s_saved_km) {
+            s_saved_km = radar_range_km();  // remember the range picked by swiping
+            settings_set_radar_km(s_saved_km);
+        }
         TickType_t since = xTaskGetTickCount() - last;
         if (fetched && (since < pdMS_TO_TICKS(MIN_GAP_MS) || (gen == last_gen && since < pdMS_TO_TICKS(POLL_MS)))) {
             continue;
@@ -232,9 +241,10 @@ static void radar_task(void *arg)
 void radar_fetch_start(void)
 {
     if (!radar_has_location()) {
-        ESP_LOGW(TAG, "CONFIG_CLOCK_RADAR_LAT/LON not set; radar face will ask for a location");
+        ESP_LOGW(TAG, "No radar location set; the radar face asks for one");
         return;
     }
+    s_saved_km = radar_range_km();
     cJSON_Hooks hooks = {.malloc_fn = psram_malloc, .free_fn = free};
     cJSON_InitHooks(&hooks);
     xTaskCreatePinnedToCore(radar_task, "radar", 8192, NULL, 3, NULL, 0);

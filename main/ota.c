@@ -1,20 +1,17 @@
-// Over-the-air updates.
-//
-//   GET  /      -> JSON status (project, version, running partition, uptime, memory)
-//   POST /ota   -> raw .bin body, header "X-OTA-Token: <CONFIG_CLOCK_OTA_TOKEN>"
+// Over-the-air updates (pushed): POST /ota (registered by web.c) with the raw .bin as the
+// body and the admin password in the "X-OTA-Token" header.
 //
 // The upload is written to the inactive app slot and booted. With
 // CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE the new image starts "pending verify":
-// ota_confirm_when_healthy() marks it good only once the UI is running and Wi-Fi
-// is connected (proving the next update can still be delivered). If that doesn't
-// happen within 90 s, or the image crashes first, the bootloader reverts to the
-// previous firmware.
+// ota_confirm_when_healthy() marks it good once the UI is running and the clock is either
+// on Wi-Fi or in setup mode (so the next update can still be delivered). If that doesn't
+// happen within 90 s, or the image crashes first, the bootloader reverts to the previous
+// firmware.
 #include "app.h"
 
 #include <stdlib.h>
 #include <string.h>
 #include "esp_app_desc.h"
-#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
@@ -28,39 +25,22 @@ static const char *TAG = "ota";
 #define HEALTH_TIMEOUT_MS 90000
 #define RECV_CHUNK 4096
 
-static esp_err_t status_get(httpd_req_t *req)
-{
-    const esp_app_desc_t *app = esp_app_get_description();
-    const esp_partition_t *running = esp_ota_get_running_partition();
-    // Memory in KB. "internal" is the fast on-chip RAM; when it runs low, allocations
-    // (LVGL's scratch buffers included) spill into the much slower PSRAM.
-    const uint32_t in = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
-    char body[384];
-    snprintf(body, sizeof(body),
-             "{\"project\":\"%s\",\"version\":\"%s\",\"idf\":\"%s\",\"partition\":\"%s\",\"uptime_s\":%lld,"
-             "\"internal_kb\":{\"free\":%u,\"min_free\":%u,\"largest\":%u},"
-             "\"psram_kb\":{\"free\":%u,\"min_free\":%u}}\n",
-             app->project_name, app->version, app->idf_ver, running->label, esp_timer_get_time() / 1000000,
-             (unsigned)(heap_caps_get_free_size(in) / 1024), (unsigned)(heap_caps_get_minimum_free_size(in) / 1024),
-             (unsigned)(heap_caps_get_largest_free_block(in) / 1024),
-             (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
-             (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024));
-    httpd_resp_set_type(req, "application/json");
-    return httpd_resp_sendstr(req, body);
-}
-
 static void restart_task(void *arg)
 {
     vTaskDelay(pdMS_TO_TICKS(500));  // let the HTTP response go out
     esp_restart();
 }
 
-static esp_err_t ota_post(httpd_req_t *req)
+esp_err_t ota_post_handler(httpd_req_t *req)
 {
     char token[96] = {0};
+    if (!settings_has_admin()) {
+        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "set an admin password on the settings page first");
+        return ESP_FAIL;
+    }
     if (httpd_req_get_hdr_value_str(req, "X-OTA-Token", token, sizeof(token)) != ESP_OK ||
-        strcmp(token, CONFIG_CLOCK_OTA_TOKEN) != 0) {
-        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "bad token");
+        !settings_check_admin(token)) {
+        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "wrong admin password");
         return ESP_FAIL;
     }
 
@@ -123,33 +103,19 @@ static esp_err_t ota_post(httpd_req_t *req)
     return ESP_OK;
 }
 
-void ota_server_start(void)
-{
-    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.recv_wait_timeout = 10;
-    httpd_handle_t server;
-    ESP_ERROR_CHECK(httpd_start(&server, &cfg));
-
-    static const httpd_uri_t status = {.uri = "/", .method = HTTP_GET, .handler = status_get};
-    httpd_register_uri_handler(server, &status);
-
-    if (strlen(CONFIG_CLOCK_OTA_TOKEN) == 0) {
-        ESP_LOGW(TAG, "CONFIG_CLOCK_OTA_TOKEN empty: OTA uploads disabled");
-        return;
-    }
-    static const httpd_uri_t upload = {.uri = "/ota", .method = HTTP_POST, .handler = ota_post};
-    httpd_register_uri_handler(server, &upload);
-}
-
 static void health_task(void *arg)
 {
-    if (net_wait_connected(HEALTH_TIMEOUT_MS)) {
-        esp_ota_mark_app_valid_cancel_rollback();
-        ESP_LOGI(TAG, "New firmware confirmed");
-    } else {
-        ESP_LOGE(TAG, "No network within %d s; rolling back", HEALTH_TIMEOUT_MS / 1000);
-        esp_ota_mark_app_invalid_rollback_and_reboot();
+    int64_t until = esp_timer_get_time() + (int64_t)HEALTH_TIMEOUT_MS * 1000;
+    while (esp_timer_get_time() < until) {
+        if (net_wait_connected(500) || net_in_setup()) {
+            esp_ota_mark_app_valid_cancel_rollback();
+            ESP_LOGI(TAG, "New firmware confirmed");
+            vTaskDelete(NULL);
+            return;
+        }
     }
+    ESP_LOGE(TAG, "Neither on Wi-Fi nor in setup within %d s; rolling back", HEALTH_TIMEOUT_MS / 1000);
+    esp_ota_mark_app_invalid_rollback_and_reboot();
     vTaskDelete(NULL);
 }
 

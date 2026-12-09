@@ -40,6 +40,7 @@ bool radar_has_location(void);     // radar_configure was given a real position
 void radar_location(double *lat, double *lon);
 float radar_fetch_radius_km(void);  // area worth fetching for the current range
 uint32_t radar_generation(void);    // changes when the range does: fetch again now
+int radar_range_km(void);           // current outer-ring range (to save it)
 
 #ifdef __cplusplus
 }

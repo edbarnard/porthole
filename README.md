@@ -19,7 +19,7 @@ These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has ea
 ## Layout
 
 ```
-main/                 firmware app: boot, LVGL glue, Wi-Fi/mDNS, time, OTA, settings
+main/                 firmware app: boot, LVGL glue, Wi-Fi/setup/web page, mDNS, time, OTA, settings
 components/board/     board hardware: I2C, IO expander, ST7701S panel, touch, RTC, backlight
 components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simulator
   src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer
@@ -53,14 +53,10 @@ IDF_PYTHON_ENV_PATH=~/esp/idf5.5-venv PATH="$(dirname "$(uv python find 3.13)"):
 If `idf.py build` complains that the project was configured with a different Python, run
 `idf.py fullclean` once.
 
-Per-machine settings (Wi-Fi, OTA token, time zone) live in an untracked file:
-
-```sh
-cp sdkconfig.defaults.local.example sdkconfig.defaults.local   # then edit it
-rm -f sdkconfig                   # defaults only apply when sdkconfig is regenerated
-```
-
-You can also run `idf.py menuconfig` and change the settings under **Clock**.
+The firmware has no Wi-Fi, location or password built in, so one build works for any clock.
+Build-time defaults (host name, default time zone) can go in an untracked
+`sdkconfig.defaults.local`; see `sdkconfig.defaults.local.example`. Delete `sdkconfig` after
+changing it, because defaults only apply when `sdkconfig` is regenerated.
 
 ## Build and flash (USB)
 
@@ -72,18 +68,37 @@ idf.py -p /dev/cu.usbmodem* flash monitor      # Ctrl-] quits the monitor
 If flashing can't connect: hold **BOOT**, tap **RESET**, release BOOT, then try again.
 After a flash in download mode, press RESET to start the firmware.
 
+## First start and settings
+
+A clock with no saved Wi-Fi opens an open network called `Clock-Setup-XXXX` and shows a QR
+code for it. Join it with a phone; the setup page should pop up by itself (otherwise open
+`http://192.168.4.1`). Pick your network, enter its password, and optionally set the time zone,
+radar location and an admin password. The clock tries the Wi-Fi password before saving it and
+shows its address when it connects, then restarts.
+
+Afterwards the same page is at `http://clock.local/`. It asks for the admin password if one
+is set (any user name). Saved passwords are never shown. The page also has a factory reset.
+
+To get back into setup, for example on a new network or after forgetting the admin password,
+**hold the screen for 8 s**. Setup entered this way gives up after 15 minutes and restarts.
+The clock never opens setup by itself just because the router is down; it keeps retrying.
+
+Everything is stored in NVS (namespace `clock`), as are the last face and the radar range.
+
 ## Update over Wi-Fi
 
-When the clock is on your network it answers at `http://clock.local/`, with a JSON page
-showing its version. To push a new build:
+`http://clock.local/status` returns JSON with the firmware version. To push a new build:
 
 ```sh
 idf.py build && tools/ota.sh            # or: tools/ota.sh 192.168.1.50
 ```
 
+`ota.sh` asks for the admin password, or reads it from `$CLOCK_ADMIN_PASSWORD`. Updates are
+refused until an admin password has been set.
+
 The image goes into the inactive app slot and the clock reboots into it. The new firmware
-only keeps itself if it starts up and reconnects to Wi-Fi within 90 s. If it crashes or
-can't reconnect, the bootloader goes back to the previous version, so a bad build can't
+only keeps itself if, within 90 s, it reconnects to Wi-Fi or reaches setup mode. If it crashes
+or can't get there, the bootloader goes back to the previous version, so a bad build can't
 leave the clock unreachable.
 
 ## Simulator
@@ -104,13 +119,8 @@ The same applies to `build/` and `managed_components/`.
 The last face shows live air traffic around a fixed point, using the free
 [adsb.fi open data API](https://github.com/adsbfi/opendata) (no key; about 1 request/s allowed).
 The clock polls every 5 s, and only while that face is on screen. Between polls it moves each
-aircraft along its track. Set the centre in `sdkconfig.defaults.local`; that position is sent
-to adsb.fi with every request:
-
-```
-CONFIG_CLOCK_RADAR_LAT="51.4775"
-CONFIG_CLOCK_RADAR_LON="-0.4614"
-```
+aircraft along its track. Set the centre on the settings page; that position is sent to
+adsb.fi with every request. Without one, the face shows no traffic.
 
 Swipe up for a wider range and down to zoom in (15/30/60/120/240 km to the outer ring). Colour shows
 altitude (amber low, through green, to cyan and violet high). The nearest 8 aircraft get a
