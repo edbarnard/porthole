@@ -4,6 +4,7 @@
 //
 //   --face N        start on face N (default 0)
 //   --start HH:MM   pretend the local time starts at HH:MM today
+//   --date YYYY-MM-DD   pretend today is this date (with --start, or at the current time)
 //   --speed X       run the clock X times faster (e.g. 60 = a minute per second)
 //   --screenshot F  render for a moment, save the screen to F (.ppm) and exit
 //   --setup         show the Wi-Fi setup panel (as on a fresh clock)
@@ -189,6 +190,7 @@ int main(int argc, char **argv)
     bool setup = false;
     const char *screenshot = NULL;
     const char *address = NULL;
+    int sh = -1, sm = 0, ss = 0, dy = 0, dm = 0, dd = 0;
     s_real_start = real_now();
 
     for (int i = 1; i < argc; i++) {
@@ -203,22 +205,37 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "--setup")) {
             setup = true;
         } else if (!strcmp(argv[i], "--start") && i + 1 < argc) {
-            int h = 0, m = 0, s = 0;
-            if (sscanf(argv[++i], "%d:%d:%d", &h, &m, &s) < 2) {
+            if (sscanf(argv[++i], "%d:%d:%d", &sh, &sm, &ss) < 2) {
                 fprintf(stderr, "--start expects HH:MM[:SS]\n");
                 return 1;
             }
-            time_t now = (time_t)s_real_start;
-            struct tm lt;
-            localtime_r(&now, &lt);
-            lt.tm_hour = h;
-            lt.tm_min = m;
-            lt.tm_sec = s;
-            s_offset_s = (double)mktime(&lt) - s_real_start;
+        } else if (!strcmp(argv[i], "--date") && i + 1 < argc) {
+            if (sscanf(argv[++i], "%d-%d-%d", &dy, &dm, &dd) != 3) {
+                fprintf(stderr, "--date expects YYYY-MM-DD\n");
+                return 1;
+            }
         } else {
-            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--speed X] [--screenshot F.ppm] [--setup] [--address IP]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--date YYYY-MM-DD] [--speed X] [--screenshot F.ppm] [--setup] [--address IP]\n", argv[0]);
             return 1;
         }
+    }
+
+    if (sh >= 0 || dy) {
+        time_t now = (time_t)s_real_start;
+        struct tm lt;
+        localtime_r(&now, &lt);
+        if (sh >= 0) {
+            lt.tm_hour = sh;
+            lt.tm_min = sm;
+            lt.tm_sec = ss;
+        }
+        if (dy) {
+            lt.tm_year = dy - 1900;
+            lt.tm_mon = dm - 1;
+            lt.tm_mday = dd;
+        }
+        lt.tm_isdst = -1;
+        s_offset_s = (double)mktime(&lt) - s_real_start;
     }
 
     lv_init();
