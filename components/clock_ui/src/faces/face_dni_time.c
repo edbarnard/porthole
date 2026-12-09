@@ -99,6 +99,7 @@ static void destroy(void)
 
 const clock_face_t face_dni_time = {
     .name = "dni-time",
+    .title = "D'ni time",
     .period_ms = 33,
     .create = create,
     .update = update,

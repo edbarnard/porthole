@@ -16,7 +16,8 @@
 #endif
 
 typedef struct clock_face {
-    const char *name;
+    const char *name;   // short id, stored in settings: never rename one
+    const char *title;  // shown on the settings page
     // How often update() runs. ~33 ms for smooth motion, 1000 for once a second.
     uint32_t period_ms;
     // Build the face's objects inside `screen` (480x480, black background).

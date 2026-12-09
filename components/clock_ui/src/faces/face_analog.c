@@ -148,6 +148,7 @@ static void destroy(void)
 
 const clock_face_t face_analog = {
     .name = "analog",
+    .title = "Analog",
     .period_ms = 33,
     .create = create,
     .update = update,

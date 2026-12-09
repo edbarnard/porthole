@@ -4,6 +4,7 @@
 // All functions must be called from the LVGL thread / with the LVGL lock held.
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <sys/time.h>
 
@@ -20,8 +21,17 @@ typedef void (*clock_ui_brightness_cb_t)(uint8_t level);  // 0 = dark, 255 = nor
 void clock_ui_start(int initial_face, clock_ui_face_changed_cb_t on_change);
 
 int clock_ui_face_count(void);
-const char *clock_ui_face_name(int index);
-void clock_ui_set_face(int index);  // wraps around
+const char *clock_ui_face_name(int index);   // short id, e.g. "analog"; stable across versions
+const char *clock_ui_face_title(int index);  // for people, e.g. "Analog"
+int clock_ui_face_find(const char *name);    // index of the face with this id, or -1
+void clock_ui_set_face(int index);           // any face, even a hidden one; wraps around
+int clock_ui_current_face(void);
+
+// Which faces swiping goes through, and in what order (`n` face indexes). The rest are
+// hidden. NULL or n = 0 shows them all in the built-in order. If the face on screen is
+// hidden, the first one in the order replaces it. May be called before clock_ui_start.
+void clock_ui_set_order(const int *faces, int n);
+bool clock_ui_face_shown(int index);
 
 // Switch faces by dimming the screen to black, swapping while it is dark and brightening
 // again, instead of cross-fading in LVGL. Costs no drawing, so it can't stutter. `cb` sets

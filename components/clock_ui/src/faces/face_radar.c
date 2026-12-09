@@ -659,6 +659,7 @@ static void destroy(void)
 
 const clock_face_t face_radar = {
     .name = "radar",
+    .title = "Flight radar",
     .period_ms = RADAR_SWEEP ? 33 : 100,
     .create = create,
     .update = update,

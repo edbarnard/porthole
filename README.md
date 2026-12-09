@@ -77,7 +77,12 @@ radar location and an admin password. The clock tries the Wi-Fi password before 
 shows its address when it connects, then restarts.
 
 Afterwards the same page is at `http://clock.local/`. It asks for the admin password if one
-is set (any user name). Saved passwords are never shown. The page also has a factory reset.
+is set (any user name), and you can remove the password there. Saved passwords are never
+shown. The page also has a factory reset.
+
+Under **Faces** you choose which faces swiping goes through, in what order, and which face
+to show after a restart (by default, the one that was showing). Saving faces applies at once,
+without a restart.
 
 To get back into setup, for example on a new network or after forgetting the admin password,
 **hold the screen for 8 s**. Setup entered this way gives up after 15 minutes and restarts.
@@ -93,8 +98,8 @@ Everything is stored in NVS (namespace `clock`), as are the last face and the ra
 idf.py build && tools/ota.sh            # or: tools/ota.sh 192.168.1.50
 ```
 
-`ota.sh` asks for the admin password, or reads it from `$CLOCK_ADMIN_PASSWORD`. Updates are
-refused until an admin password has been set.
+The admin password is optional. Without one, anyone on your network can change the settings
+and push firmware. With one, `ota.sh` asks for it (or reads `$CLOCK_ADMIN_PASSWORD`).
 
 The image goes into the inactive app slot and the clock reboots into it. The new firmware
 only keeps itself if, within 90 s, it reconnects to Wi-Fi or reaches setup mode. If it crashes
@@ -130,7 +135,8 @@ ground are hidden. The simulator feeds the face with made-up traffic.
 ## Adding a face
 
 1. Copy `components/clock_ui/src/faces/face_analog.c` to `face_<name>.c`.
-2. Implement `create`, `update`, `destroy`, and choose `period_ms`
+2. Give it a `name` (a short id stored in settings; don't rename it later) and a `title` for
+   the settings page. Implement `create`, `update`, `destroy`, and choose `period_ms`
    (33 for smooth motion, 1000 if it only changes once a second).
 3. Add `&face_<name>` to the list in `face_manager.c`.
 

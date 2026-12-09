@@ -1,5 +1,5 @@
 // Over-the-air updates (pushed): POST /ota (registered by web.c) with the raw .bin as the
-// body and the admin password in the "X-OTA-Token" header.
+// body and, if one is set, the admin password in the "X-OTA-Token" header.
 //
 // The upload is written to the inactive app slot and booted. With
 // CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE the new image starts "pending verify":
@@ -34,12 +34,9 @@ static void restart_task(void *arg)
 esp_err_t ota_post_handler(httpd_req_t *req)
 {
     char token[96] = {0};
-    if (!settings_has_admin()) {
-        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "set an admin password on the settings page first");
-        return ESP_FAIL;
-    }
-    if (httpd_req_get_hdr_value_str(req, "X-OTA-Token", token, sizeof(token)) != ESP_OK ||
-        !settings_check_admin(token)) {
+    // Like the settings page: open until an admin password is set.
+    if (settings_has_admin() && (httpd_req_get_hdr_value_str(req, "X-OTA-Token", token, sizeof(token)) != ESP_OK ||
+                                 !settings_check_admin(token))) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "wrong admin password");
         return ESP_FAIL;
     }

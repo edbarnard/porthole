@@ -106,6 +106,7 @@ static void destroy(void)
 
 const clock_face_t face_dni_earth = {
     .name = "dni-earth",
+    .title = "D'ni numerals",
     .period_ms = 33,
     .create = create,
     .update = update,
