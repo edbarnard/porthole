@@ -15,6 +15,60 @@ static clock_ui_hold_cb_t s_hold_cb;
 static uint32_t s_hold_ms;
 static uint32_t s_pressed_since;  // lv_tick when the current press started; 0 = not pressed
 static bool s_fired;              // the callback already ran for this press
+static char s_address[96];        // where the settings are, shown in the hint
+static lv_obj_t *s_toast;
+static lv_timer_t *s_toast_timer;
+
+// A rounded caption near the bottom of the screen, over the face.
+static lv_obj_t *make_caption(void)
+{
+    lv_obj_t *l = lv_label_create(lv_layer_top());
+    lv_obj_set_style_text_font(l, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(l, lv_color_white(), 0);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_line_space(l, 4, 0);
+    lv_obj_set_style_bg_color(l, lv_color_hex(0x202830), 0);
+    lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(l, 20, 0);
+    lv_obj_set_style_pad_hor(l, 18, 0);
+    lv_obj_set_style_pad_ver(l, 10, 0);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -40);  // grows upwards with more lines
+    return l;
+}
+
+static void hide_toast(void)
+{
+    if (s_toast_timer) {
+        lv_timer_delete(s_toast_timer);
+        s_toast_timer = NULL;
+    }
+    if (s_toast) {
+        lv_obj_delete(s_toast);
+        s_toast = NULL;
+    }
+}
+
+static void toast_expired(lv_timer_t *t)
+{
+    (void)t;
+    s_toast_timer = NULL;  // a one-shot timer deletes itself
+    hide_toast();
+}
+
+void clock_ui_show_toast(const char *text, uint32_t ms)
+{
+    hide_toast();
+    s_toast = make_caption();
+    lv_label_set_text(s_toast, text);
+    s_toast_timer = lv_timer_create(toast_expired, ms, NULL);
+    lv_timer_set_repeat_count(s_toast_timer, 1);
+    lv_timer_set_auto_delete(s_toast_timer, true);
+}
+
+void clock_ui_set_address(const char *text)
+{
+    strlcpy(s_address, text ? text : "", sizeof(s_address));
+}
 
 void clock_ui_hide_panel(void)
 {
@@ -69,17 +123,14 @@ void clock_ui_show_panel(const char *title, const char *qr, const char *text)
 static void show_hint(uint32_t seconds_left)
 {
     if (!s_hint) {
-        s_hint = lv_label_create(lv_layer_top());
-        lv_obj_set_style_text_font(s_hint, &lv_font_montserrat_20, 0);
-        lv_obj_set_style_text_color(s_hint, lv_color_white(), 0);
-        lv_obj_set_style_bg_color(s_hint, lv_color_hex(0x202830), 0);
-        lv_obj_set_style_bg_opa(s_hint, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(s_hint, 20, 0);
-        lv_obj_set_style_pad_hor(s_hint, 18, 0);
-        lv_obj_set_style_pad_ver(s_hint, 10, 0);
-        lv_obj_align(s_hint, LV_ALIGN_CENTER, 0, 150);
+        hide_toast();
+        s_hint = make_caption();
     }
-    lv_label_set_text_fmt(s_hint, "Keep holding for setup  %u", (unsigned)seconds_left);
+    if (s_address[0]) {
+        lv_label_set_text_fmt(s_hint, "%s\nKeep holding for setup  %u", s_address, (unsigned)seconds_left);
+    } else {
+        lv_label_set_text_fmt(s_hint, "Keep holding for setup  %u", (unsigned)seconds_left);
+    }
 }
 
 static void hide_hint(void)

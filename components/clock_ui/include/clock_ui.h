@@ -48,8 +48,15 @@ void clock_ui_set_time_source(clock_ui_time_source_t src);
 void clock_ui_show_panel(const char *title, const char *qr, const char *text);
 void clock_ui_hide_panel(void);
 
+// A short caption near the bottom of the screen for `ms`, e.g. the address after connecting.
+void clock_ui_show_toast(const char *text, uint32_t ms);
+
+// Text shown above the hold countdown, e.g. where the settings page is; "" or NULL for none.
+void clock_ui_set_address(const char *text);
+
 // Call `cb` once when the screen has been pressed for `ms` without letting go (a hint
-// with a countdown appears after 2 s). Not while a panel is shown. NULL turns it off.
+// with a countdown, and the address, appears after 2 s). Not while a panel is shown.
+// NULL turns it off.
 typedef void (*clock_ui_hold_cb_t)(void);
 void clock_ui_set_hold_cb(uint32_t ms, clock_ui_hold_cb_t cb);
 
