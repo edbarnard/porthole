@@ -91,6 +91,7 @@ void radar_set_status(const char *msg)
 bool radar_wanted(void) { return s_feed.wanted; }
 bool radar_has_location(void) { return s_feed.has_location; }
 uint32_t radar_generation(void) { return s_feed.generation; }
+int radar_range_km(void) { return RANGES_KM[s_feed.range_idx]; }
 
 void radar_location(double *lat, double *lon)
 {

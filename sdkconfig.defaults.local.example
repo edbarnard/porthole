@@ -1,12 +1,12 @@
-# Copy to sdkconfig.defaults.local (git-ignored) and fill in.
+# Optional per-machine build settings: copy to sdkconfig.defaults.local (git-ignored).
 # sdkconfig.defaults* are only applied when sdkconfig is (re)generated:
-# after editing, run `rm sdkconfig && idf.py reconfigure` (or use `idf.py menuconfig`).
-CONFIG_CLOCK_WIFI_SSID="your-ssid"
-CONFIG_CLOCK_WIFI_PASSWORD="your-password"
-# Shared secret for pushing firmware over Wi-Fi; empty disables the OTA endpoint.
-CONFIG_CLOCK_OTA_TOKEN="change-me"
-# POSIX TZ string, see https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
-CONFIG_CLOCK_TIMEZONE="PST8PDT,M3.2.0,M11.1.0"
-# Radar face centre (decimal degrees). Sent to opendata.adsb.fi; empty disables the radar.
-CONFIG_CLOCK_RADAR_LAT=""
-CONFIG_CLOCK_RADAR_LON=""
+# after editing, run `rm sdkconfig && idf.py build` (the build warns when they differ).
+#
+# Wi-Fi, the radar location and the admin password are NOT build settings any more: a fresh
+# clock opens a setup network and you enter them on its page (stored on the clock, in NVS).
+#
+# Name on the network (http://<name>.local/)
+# CONFIG_CLOCK_HOSTNAME="clock"
+# Time zone until one is chosen on the settings page, as a POSIX TZ string
+# (https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv)
+# CONFIG_CLOCK_TIMEZONE="PST8PDT,M3.2.0,M11.1.0"

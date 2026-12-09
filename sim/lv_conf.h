@@ -21,6 +21,7 @@
 #define LV_SDL_BUF_COUNT 2
 
 #define LV_USE_SNAPSHOT 1
+#define LV_USE_QRCODE 1  // Wi-Fi setup panel
 
 #define LV_USE_SYSMON 1
 #define LV_USE_PERF_MONITOR 1

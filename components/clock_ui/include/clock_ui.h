@@ -32,6 +32,17 @@ void clock_ui_set_brightness_cb(clock_ui_brightness_cb_t cb);
 // this to fast-forward or start at a fixed time.
 void clock_ui_set_time_source(clock_ui_time_source_t src);
 
+// A full-screen panel over the faces, e.g. Wi-Fi setup instructions: a title, an
+// optional QR code (`qr` is the text to encode; NULL for none) and a few lines of text.
+// Touches don't reach the face while it is shown. Showing another replaces it.
+void clock_ui_show_panel(const char *title, const char *qr, const char *text);
+void clock_ui_hide_panel(void);
+
+// Call `cb` once when the screen has been pressed for `ms` without letting go (a hint
+// with a countdown appears after 2 s). Not while a panel is shown. NULL turns it off.
+typedef void (*clock_ui_hold_cb_t)(void);
+void clock_ui_set_hold_cb(uint32_t ms, clock_ui_hold_cb_t cb);
+
 #ifdef __cplusplus
 }
 #endif

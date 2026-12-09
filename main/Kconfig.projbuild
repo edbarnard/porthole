@@ -1,14 +1,7 @@
 menu "Clock"
 
-    config CLOCK_WIFI_SSID
-        string "Wi-Fi SSID"
-        default ""
-        help
-            Network to join. Leave empty to run offline (time comes from the RTC only).
-
-    config CLOCK_WIFI_PASSWORD
-        string "Wi-Fi password"
-        default ""
+    # Wi-Fi, radar location and the admin password are not build settings: they are
+    # entered on the clock's setup page and stored in NVS (see main/settings.c).
 
     config CLOCK_HOSTNAME
         string "Hostname"
@@ -17,37 +10,22 @@ menu "Clock"
             DHCP and mDNS name; the device answers at <hostname>.local.
 
     config CLOCK_TIMEZONE
-        string "Time zone (POSIX TZ string)"
+        string "Default time zone (POSIX TZ string)"
         default "PST8PDT,M3.2.0,M11.1.0"
+        help
+            Used until a time zone is chosen on the settings page.
 
     config CLOCK_SNTP_SERVER
         string "NTP server"
         default "pool.ntp.org"
 
-    config CLOCK_OTA_TOKEN
-        string "OTA upload token"
-        default ""
-        help
-            Shared secret required in the X-OTA-Token header to upload firmware
-            to http://<hostname>.local/ota. Empty disables uploads.
-
-    config CLOCK_RADAR_LAT
-        string "Radar centre latitude (decimal degrees)"
-        default ""
-        help
-            Where the radar face is centred, e.g. "51.4775". Empty turns the radar off.
-            This position is sent to opendata.adsb.fi with every request.
-
-    config CLOCK_RADAR_LON
-        string "Radar centre longitude (decimal degrees, east positive)"
-        default ""
-
     config CLOCK_RADAR_RANGE_KM
-        int "Radar initial range (km)"
+        int "Radar default range (km)"
         range 15 240
         default 30
         help
-            Radius of the outer ring; swipe up/down on the radar face to step through 15/30/60/120/240 km.
+            Radius of the outer ring until one is picked by swiping up/down on the radar face
+            (15/30/60/120/240 km; the choice is remembered).
 
     config CLOCK_BACKLIGHT_PERCENT
         int "Backlight brightness (%)"

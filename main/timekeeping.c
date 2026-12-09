@@ -30,9 +30,9 @@ static time_t utc_tm_to_time(const struct tm *t)
     return (time_t)(days * 86400 + t->tm_hour * 3600 + t->tm_min * 60 + t->tm_sec);
 }
 
-void timekeeping_init(void)
+void timekeeping_init(const char *tz)
 {
-    setenv("TZ", CONFIG_CLOCK_TIMEZONE, 1);
+    setenv("TZ", tz, 1);
     tzset();
 
     struct tm utc;

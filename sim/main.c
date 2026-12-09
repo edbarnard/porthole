@@ -6,8 +6,11 @@
 //   --start HH:MM   pretend the local time starts at HH:MM today
 //   --speed X       run the clock X times faster (e.g. 60 = a minute per second)
 //   --screenshot F  render for a moment, save the screen to F (.ppm) and exit
+//   --setup         show the Wi-Fi setup panel (as on a fresh clock)
 //
 // Drag left/right with the mouse to switch faces, as you would swipe on the device.
+// Hold the mouse button for 8 s to see the setup panel (it goes away after 10 s).
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +25,7 @@
 #include "radar.h"
 
 static double s_speed = 1.0;
+static bool s_panel_shown;  // the setup panel is up (screenshots then take the top layer)
 static double s_offset_s;    // simulated - real, at program start
 static double s_real_start;  // real time at program start
 
@@ -49,7 +53,9 @@ static uint32_t tick_ms(void)
 // Save the active screen as a binary PPM (RGB). Returns 0 on success.
 static int save_screenshot(const char *path)
 {
-    lv_draw_buf_t *snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB888);
+    // The setup panel lives on the top layer, above the screen.
+    lv_obj_t *what = s_panel_shown ? lv_layer_top() : lv_screen_active();
+    lv_draw_buf_t *snap = lv_snapshot_take(what, LV_COLOR_FORMAT_RGB888);
     if (!snap) {
         return -1;
     }
@@ -143,9 +149,31 @@ static void add_round_mask(void)
     lv_obj_remove_flag(ring, LV_OBJ_FLAG_CLICKABLE);
 }
 
+static void hide_panel(lv_timer_t *t)
+{
+    (void)t;
+    clock_ui_hide_panel();
+    s_panel_shown = false;
+}
+
+// What the device shows in setup mode (main/net.c), with a made-up network name.
+static void show_setup(void)
+{
+    s_panel_shown = true;
+    clock_ui_show_panel("Clock setup", "WIFI:T:nopass;S:Clock-Setup-SIM0;;",
+                        "Scan to join Wi-Fi\nClock-Setup-SIM0\nthen open 192.168.4.1");
+}
+
+static void on_hold(void)
+{
+    show_setup();
+    lv_timer_set_repeat_count(lv_timer_create(hide_panel, 10000, NULL), 1);
+}
+
 int main(int argc, char **argv)
 {
     int face = 0;
+    bool setup = false;
     const char *screenshot = NULL;
     s_real_start = real_now();
 
@@ -156,6 +184,8 @@ int main(int argc, char **argv)
             s_speed = atof(argv[++i]);
         } else if (!strcmp(argv[i], "--screenshot") && i + 1 < argc) {
             screenshot = argv[++i];
+        } else if (!strcmp(argv[i], "--setup")) {
+            setup = true;
         } else if (!strcmp(argv[i], "--start") && i + 1 < argc) {
             int h = 0, m = 0, s = 0;
             if (sscanf(argv[++i], "%d:%d:%d", &h, &m, &s) < 2) {
@@ -170,7 +200,7 @@ int main(int argc, char **argv)
             lt.tm_sec = s;
             s_offset_s = (double)mktime(&lt) - s_real_start;
         } else {
-            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--speed X] [--screenshot F.ppm]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--speed X] [--screenshot F.ppm] [--setup]\n", argv[0]);
             return 1;
         }
     }
@@ -189,6 +219,10 @@ int main(int argc, char **argv)
     clock_ui_set_brightness_cb(sim_brightness);
     clock_ui_set_time_source(sim_time);
     clock_ui_start(face, NULL);
+    clock_ui_set_hold_cb(8000, on_hold);
+    if (setup) {
+        show_setup();
+    }
     add_round_mask();
 
     for (int i = 0; i < clock_ui_face_count(); i++) {

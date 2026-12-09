@@ -2,27 +2,67 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
+#include "esp_err.h"
+#include "esp_http_server.h"
 #include "lvgl.h"
+
+// settings.c: persistent settings in NVS. Nothing personal is compiled in.
+typedef struct {
+    char ssid[33];
+    char pass[65];
+    char tz[64];   // POSIX TZ string
+    char lat[16];  // radar centre, decimal degrees as typed; empty = radar off
+    char lon[16];
+} clock_config_t;
+
+void settings_init(void);
+void settings_load(clock_config_t *cfg);  // defaults for anything not saved
+esp_err_t settings_save(const clock_config_t *cfg);
+bool settings_has_admin(void);
+bool settings_check_admin(const char *password);
+esp_err_t settings_set_admin(const char *password);
+int settings_get_face(void);
+void settings_set_face(int index);
+int settings_get_radar_km(void);
+void settings_set_radar_km(int km);
+void settings_factory_reset(void);  // erases all of NVS; restart afterwards
 
 // display.c: LCD + touch + LVGL task (esp_lvgl_port). Returns the display.
 lv_display_t *display_start(void);
 
 // timekeeping.c: time zone, RTC -> system clock at boot, NTP -> RTC afterwards.
-void timekeeping_init(void);
+void timekeeping_init(const char *tz);
 void timekeeping_start_sntp(void);
 
-// net.c: Wi-Fi station + mDNS. Non-blocking; reconnects on its own.
-void net_start(void);
+// net.c: Wi-Fi station + mDNS, or setup mode (own access point + captive portal).
+#define NET_SCAN_MAX 16
+typedef struct {
+    int count;
+    char ssid[NET_SCAN_MAX][33];
+    bool open[NET_SCAN_MAX];
+} net_scan_t;
+
+// Joins cfg's network, or starts setup if none is saved (may fill cfg in from older firmware).
+void net_start(clock_config_t *cfg);
 bool net_wait_connected(int timeout_ms);
+bool net_in_setup(void);
+void net_enter_setup(bool timeout);  // blocking; `timeout`: restart if setup isn't finished
+void net_request_setup(void);        // the same from the LVGL task, done in the background
+const net_scan_t *net_scan_results(void);
+const char *net_ip(void);  // station address once connected, else ""
+// Setup mode: try joining a network. On failure `why` says what went wrong.
+esp_err_t net_try_station(const char *ssid, const char *pass, int timeout_ms, char *why, size_t why_len);
 
-// ota.c: HTTP server (status + firmware upload) and rollback confirmation.
-void ota_server_start(void);
+// dns_server.c: answers every name with `ip` (setup mode's captive portal).
+void dns_server_start(const char *ip);
+
+// web.c: settings page, status JSON and firmware upload.
+void web_start(void);
+
+// ota.c: firmware upload handler (for web.c) and rollback confirmation.
+esp_err_t ota_post_handler(httpd_req_t *req);
 void ota_confirm_when_healthy(void);
-
-// settings.c: persistent settings in NVS.
-void settings_init(void);
-int settings_get_face(void);
-void settings_set_face(int index);
 
 // radar_fetch.c: polls adsb.fi for aircraft while the radar face is shown.
 void radar_fetch_start(void);
