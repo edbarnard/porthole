@@ -32,6 +32,7 @@ components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simul
                         draws its icons from circles and lines)
 sim/                  SDL desktop simulator (same LVGL version and fonts)
 tools/ota.sh          push a build to the clock over Wi-Fi
+tools/flash.sh        set up a new board over USB from the latest GitHub build
 .github/workflows/    GitHub build that publishes firmware for clocks to pull
 partitions.csv        2 × 4 MB app slots (OTA), 7 MB "assets" partition (LittleFS, not used yet)
 ```
@@ -63,6 +64,21 @@ The firmware has no Wi-Fi, location or password built in, so one build works for
 Build-time defaults (host name, default time zone) can go in an untracked
 `sdkconfig.defaults.local`; see `sdkconfig.defaults.local.example`. Delete `sdkconfig` after
 changing it, because defaults only apply when `sdkconfig` is regenerated.
+
+## Set up a new board (no ESP-IDF needed)
+
+With just a clone of this repository, Python 3 and a USB data cable:
+
+```sh
+tools/flash.sh            # latest main build; or: tools/flash.sh beta
+```
+
+It downloads the branch's complete image (`porthole-full.bin`: bootloader, partition table
+and firmware) from the GitHub release, checks it, and writes it to the board with esptool.
+If esptool isn't installed it offers to put it in `tools/.venv-flash` (only this script uses
+it). `--erase` wipes a used board first (old settings included), `-p PORT` picks the serial
+port, and `--file F.bin` writes a local complete image. The clock then starts Wi-Fi setup
+and from then on follows that branch.
 
 ## Build and flash (USB)
 
