@@ -25,6 +25,14 @@ static const char *TAG = "ota";
 #define HEALTH_TIMEOUT_MS 90000
 #define RECV_CHUNK 4096
 
+// Firmware from this project: the running one's name, or either name it has had (it was
+// "clock" before it became "porthole"), so updates work across the rename both ways.
+bool ota_project_ok(const char *name)
+{
+    return strcmp(name, esp_app_get_description()->project_name) == 0 || strcmp(name, "porthole") == 0 ||
+           strcmp(name, "clock") == 0;
+}
+
 static void restart_task(void *arg)
 {
     vTaskDelay(pdMS_TO_TICKS(500));  // let the HTTP response go out
@@ -85,7 +93,7 @@ esp_err_t ota_post_handler(httpd_req_t *req)
     // Refuse images built from a different project (e.g. a stray example).
     esp_app_desc_t incoming;
     if (esp_ota_get_partition_description(target, &incoming) != ESP_OK ||
-        strcmp(incoming.project_name, esp_app_get_description()->project_name) != 0) {
+        !ota_project_ok(incoming.project_name)) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "image is not this project");
         return ESP_FAIL;
     }

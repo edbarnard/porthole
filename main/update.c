@@ -1,7 +1,7 @@
 // Pull updates from GitHub. .github/workflows/firmware.yml builds every push to a branch
 // clocks can follow and publishes it as the release "channel-<branch>":
 //   https://github.com/<repo>/releases/download/channel-<branch>/manifest.json
-//   https://github.com/<repo>/releases/download/channel-<branch>/clock.bin
+//   https://github.com/<repo>/releases/download/channel-<branch>/porthole.bin
 // The manifest's "version" (e.g. "0.10.0-beta+1a2b3c4") is compared with the running
 // one: any difference is an update, so switching branches works in both directions.
 //
@@ -191,7 +191,7 @@ static bool check(void)
     char url[192];
     release_url(url, sizeof(url), branch, "manifest.json");
     char *body;
-    int status = http_get_psram(url, "esp32-clock-update", &body);
+    int status = http_get_psram(url, "porthole-update", &body);
     char version[32] = "";
     if (status == 200 && body) {
         cJSON *root = cJSON_Parse(body);
@@ -246,12 +246,12 @@ static void install(void)
     show_progress(version, -1);
 
     char url[192];
-    release_url(url, sizeof(url), branch, "clock.bin");
+    release_url(url, sizeof(url), branch, "porthole.bin");
     esp_http_client_config_t http = {
         .url = url,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .timeout_ms = 15000,
-        .user_agent = "esp32-clock-update",
+        .user_agent = "porthole-update",
         .buffer_size = 4096,
         .buffer_size_tx = 2048,  // the redirect to GitHub's file server is a very long URL
         .keep_alive_enable = true,
@@ -265,7 +265,7 @@ static void install(void)
     } else {
         esp_app_desc_t desc;
         if (esp_https_ota_get_img_desc(ota, &desc) != ESP_OK ||
-            strcmp(desc.project_name, esp_app_get_description()->project_name) != 0) {
+            !ota_project_ok(desc.project_name)) {
             why = "Not firmware for this clock";
         }
     }

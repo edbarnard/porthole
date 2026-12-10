@@ -107,7 +107,7 @@ static bool fetch_once(void)
              "&timezone=auto&timeformat=unixtime&forecast_days=%d&forecast_hours=%d",
              s_lat, s_lon, WEATHER_DAYS, WEATHER_HOURS);
     char *body;
-    int status = http_get_psram(url, "esp32-clock-weather", &body);
+    int status = http_get_psram(url, "porthole-weather", &body);
     if (status != 200) {
         char msg[24];
         snprintf(msg, sizeof(msg), status < 0 ? "No connection" : "HTTP %d", status);

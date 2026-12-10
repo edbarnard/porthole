@@ -1,6 +1,6 @@
 // Desktop simulator for the clock UI.
 //
-//   clock_sim [--face N] [--start HH:MM[:SS]] [--speed X]
+//   porthole_sim [--face N] [--start HH:MM[:SS]] [--speed X]
 //
 //   --face N        start on face N (default 0)
 //   --start HH:MM   pretend the local time starts at HH:MM today
@@ -234,8 +234,8 @@ static void hide_panel(lv_timer_t *t)
 static void show_setup(void)
 {
     s_panel_shown = true;
-    clock_ui_show_panel("Clock setup", "WIFI:T:nopass;S:Clock-Setup-SIM0;;",
-                        "Scan to join Wi-Fi\nClock-Setup-SIM0\nthen open 192.168.4.1");
+    clock_ui_show_panel("Porthole setup", "WIFI:T:nopass;S:Porthole-Setup-SIM0;;",
+                        "Scan to join Wi-Fi\nPorthole-Setup-SIM0\nthen open 192.168.4.1");
 }
 
 static void on_hold(void)
@@ -304,7 +304,7 @@ int main(int argc, char **argv)
     lv_init();
     lv_tick_set_cb(tick_ms);
     lv_display_t *disp = lv_sdl_window_create(480, 480);
-    lv_sdl_window_set_title(disp, "clock sim");
+    lv_sdl_window_set_title(disp, "porthole sim");
     lv_sdl_mouse_create();
 
     radar_configure(SIM_LAT, SIM_LON, 30);
@@ -327,7 +327,7 @@ int main(int argc, char **argv)
     }
     if (address) {  // as the device does when it connects
         char text[96];
-        snprintf(text, sizeof(text), "Access settings at:\nhttp://clock.local\nhttp://%s", address);
+        snprintf(text, sizeof(text), "Access settings at:\nhttp://porthole.local\nhttp://%s", address);
         clock_ui_set_address(text);
         clock_ui_show_toast(text, 10000);
     }

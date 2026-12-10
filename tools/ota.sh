@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Push a firmware build to the clock over Wi-Fi.
-#   tools/ota.sh [host] [path/to/clock.bin]
+#   tools/ota.sh [host] [path/to/porthole.bin]
 # If the clock has an admin password (set on its settings page), it comes from
 # $CLOCK_ADMIN_PASSWORD or is asked for.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-HOST="${1:-clock.local}"
-BIN="${2:-build/clock.bin}"
+HOST="${1:-porthole.local}"
+BIN="${2:-build/porthole.bin}"
 
 if [[ ! -f "$BIN" ]]; then
     echo "No firmware at $BIN; run 'idf.py build' first" >&2

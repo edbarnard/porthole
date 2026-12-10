@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 # Firmware version, reported by the device and checked by OTA tooling. The GitHub build
 # appends the branch and commit (CLOCK_BUILD_TAG, e.g. "0.10.0-main+1a2b3c4"); clocks
 # install a build whenever its version differs from the one they run.
-set(CLOCK_VERSION "0.10.0")
+set(CLOCK_VERSION "0.11.0")
 if(DEFINED ENV{CLOCK_BUILD_TAG} AND NOT "$ENV{CLOCK_BUILD_TAG}" STREQUAL "")
     set(PROJECT_VER "${CLOCK_VERSION}-$ENV{CLOCK_BUILD_TAG}")
 else()
@@ -64,4 +64,4 @@ if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig")
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(clock)
+project(porthole)

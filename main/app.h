@@ -75,6 +75,7 @@ void web_start(void);
 
 // ota.c: firmware upload handler (for web.c) and rollback confirmation.
 esp_err_t ota_post_handler(httpd_req_t *req);
+bool ota_project_ok(const char *project_name);  // firmware built from this project (old names too)
 void ota_confirm_when_healthy(void);
 
 // radar_fetch.c: polls adsb.fi for aircraft while the radar face is shown.

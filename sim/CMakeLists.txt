@@ -1,7 +1,7 @@
 # Desktop simulator: runs components/clock_ui in an SDL window (480x480, round mask).
-#   cmake -S sim -B sim/build && cmake --build sim/build -j && sim/build/clock_sim
+#   cmake -S sim -B sim/build && cmake --build sim/build -j && sim/build/porthole_sim
 cmake_minimum_required(VERSION 3.16)
-project(clock_sim C)
+project(porthole_sim C)
 
 set(CMAKE_C_STANDARD 11)
 if(NOT CMAKE_BUILD_TYPE)
@@ -45,6 +45,6 @@ target_link_libraries(lvgl PUBLIC ${SDL_TARGET})
 set(UI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../components/clock_ui")
 file(GLOB UI_SRCS CONFIGURE_DEPENDS "${UI_DIR}/src/*.c" "${UI_DIR}/src/faces/*.c")
 
-add_executable(clock_sim main.c ${UI_SRCS})
-target_include_directories(clock_sim PRIVATE "${UI_DIR}/include" "${UI_DIR}/src")
-target_link_libraries(clock_sim PRIVATE lvgl m)
+add_executable(porthole_sim main.c ${UI_SRCS})
+target_include_directories(porthole_sim PRIVATE "${UI_DIR}/include" "${UI_DIR}/src")
+target_link_libraries(porthole_sim PRIVATE lvgl m)

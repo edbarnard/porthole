@@ -1,6 +1,6 @@
-# Studio display stand clock
+# Porthole
 
-Firmware for a desk clock on the
+Firmware for a round desk clock with swappable faces on the
 [Waveshare ESP32-S3-Touch-LCD-2.1](https://docs.waveshare.com/ESP32-S3-Touch-LCD-2.1)
 (480×480 round IPS, ESP32-S3R8, 16 MB flash, 8 MB PSRAM).
 
@@ -76,13 +76,13 @@ After a flash in download mode, press RESET to start the firmware.
 
 ## First start and settings
 
-A clock with no saved Wi-Fi opens an open network called `Clock-Setup-XXXX` and shows a QR
+A clock with no saved Wi-Fi opens an open network called `Porthole-Setup-XXXX` and shows a QR
 code for it. Join it with a phone; the setup page should pop up by itself (otherwise open
 `http://192.168.4.1`). Pick your network, enter its password, and optionally set the time zone,
 location (for the radar and weather) and an admin password. The clock tries the Wi-Fi password before saving it and
 shows its address when it connects, then restarts.
 
-Afterwards the same page is at `http://clock.local/`. It asks for the admin password if one
+Afterwards the same page is at `http://porthole.local/`. It asks for the admin password if one
 is set (any user name), and you can remove the password there. Saved passwords are never
 shown. The page also has a factory reset.
 
@@ -98,7 +98,7 @@ Everything is stored in NVS (namespace `clock`), as are the last face and the ra
 
 ## Update over Wi-Fi
 
-`http://clock.local/status` returns JSON with the firmware version. To push a new build:
+`http://porthole.local/status` returns JSON with the firmware version. To push a new build:
 
 ```sh
 idf.py build && tools/ota.sh            # or: tools/ota.sh 192.168.1.50
@@ -115,7 +115,7 @@ leave the clock unreachable.
 ## Updates from GitHub
 
 [`.github/workflows/firmware.yml`](.github/workflows/firmware.yml) builds every push to `main`
-or `beta` and publishes it as the release `channel-main` or `channel-beta` (`clock.bin` and a
+or `beta` and publishes it as the release `channel-main` or `channel-beta` (`porthole.bin` and a
 `manifest.json`). The repository has to be public, so clocks can download without a token.
 These builds have the repository built in and a version like `0.10.0-beta+1a2b3c4`.
 
@@ -143,10 +143,10 @@ updates skip versions without a `+commit`. To add a branch, list it in the workf
 
 ```sh
 cmake -S sim -B sim/build -G Ninja && cmake --build sim/build
-sim/build/clock_sim                          # drag left/right to switch faces
-sim/build/clock_sim --face 1 --start 23:59:50 --speed 10
-sim/build/clock_sim --face 0 --screenshot analog.ppm
-sim/build/clock_sim --face 8 --date 2026-12-24      # any date, e.g. to check the Moon
+sim/build/porthole_sim                          # drag left/right to switch faces
+sim/build/porthole_sim --face 1 --start 23:59:50 --speed 10
+sim/build/porthole_sim --face 0 --screenshot analog.ppm
+sim/build/porthole_sim --face 8 --date 2026-12-24      # any date, e.g. to check the Moon
 ```
 
 `sim/build` sits inside the Dropbox folder. To stop Dropbox syncing it, build somewhere
