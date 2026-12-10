@@ -23,19 +23,35 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: espressif/idf:v5.5.6  # same ESP-IDF as local builds
+    container: espressif/idf:v5.5.6  # same ESP-IDF as local builds; keep the cache key below in step
     steps:
       - uses: actions/checkout@v4
+
+      # Compiled objects from earlier runs (ccache), so a push recompiles only what changed.
+      # Keys can't be overwritten, so each run saves a new one; restore-keys picks the newest
+      # for this ESP-IDF version: this branch's first, then any branch's (e.g. main's).
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-idf5.5.6-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-idf5.5.6-${{ github.ref_name }}-
+            ccache-idf5.5.6-
 
       - name: Build
         shell: bash
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           . "$IDF_PATH/export.sh"
+          # Inside the container the workspace is $GITHUB_WORKSPACE (github.workspace is the host's path).
+          export IDF_CCACHE_ENABLE=1 CCACHE_DIR="$GITHUB_WORKSPACE/.ccache" CCACHE_BASEDIR="$GITHUB_WORKSPACE" CCACHE_MAXSIZE=500M
+          ccache --version | head -1
+          ccache --zero-stats >/dev/null
           # Version "<CMakeLists version>-<branch>+<commit>", and where to look for updates.
           export CLOCK_BUILD_TAG="${GITHUB_REF_NAME}+${GITHUB_SHA::7}"
           printf 'CONFIG_CLOCK_UPDATE_REPO="%s"\n' "$GITHUB_REPOSITORY" > sdkconfig.defaults.local
           idf.py build
+          ccache --show-stats
 
           version=$(python3 -c 'import json; print(json.load(open("build/project_description.json"))["project_version"])')
           mkdir -p out
