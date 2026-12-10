@@ -25,6 +25,7 @@
 #include "clock_ui.h"
 #include "lvgl.h"
 #include "radar.h"
+#include "weather.h"
 
 static double s_speed = 1.0;
 static bool s_panel_shown;  // the setup panel is up (screenshots then take the top layer)
@@ -128,6 +129,59 @@ static void sim_traffic(lv_timer_t *t)
         a->age_s = 0.5f;
     }
     radar_set_traffic(ac, SIM_AIRCRAFT);
+}
+
+// A made-up forecast for the weather face: a mild day with an afternoon shower and
+// a mixed week, refreshed every 15 minutes like the device's fetcher.
+static void sim_weather(lv_timer_t *t)
+{
+    (void)t;
+    static const uint8_t DAY_CODES[WEATHER_DAYS] = {2, 61, 3, 0, 80, 71};
+    static weather_t w;
+    struct timeval tv;
+    sim_time(&tv);
+    time_t now = tv.tv_sec;
+    struct tm lt;
+    localtime_r(&now, &lt);
+    lt.tm_min = lt.tm_sec = 0;
+    time_t hour0 = mktime(&lt);
+    lt.tm_hour = 0;
+    time_t midnight = mktime(&lt);
+
+    memset(&w, 0, sizeof w);
+    w.fetched = now;
+    w.n_hours = WEATHER_HOURS;
+    for (int i = 0; i < WEATHER_HOURS; i++) {
+        weather_hour_t *h = &w.hours[i];
+        h->t = hour0 + i * 3600;
+        struct tm ht;
+        localtime_r(&h->t, &ht);
+        float hod = (float)ht.tm_hour;
+        h->temp_c = 9.0f + 6.0f * sinf((hod - 9.0f) / 24.0f * 2.0f * (float)M_PI) + (i >= 24 ? -2.0f : 0.0f);
+        h->is_day = ht.tm_hour >= 7 && ht.tm_hour < 17;
+        bool shower = ht.tm_hour >= 14 && ht.tm_hour <= 17 && i < 24;
+        h->code = shower ? 61 : (h->is_day ? 2 : 1);
+        h->precip_pct = shower ? (uint8_t)(40 + 15 * (ht.tm_hour - 14)) : (uint8_t)(ht.tm_hour % 5 == 0 ? 10 : 0);
+    }
+    w.temp_c = w.hours[0].temp_c;
+    w.feels_c = w.temp_c - 2.0f;
+    w.wind_kmh = 12.0f;
+    w.code = w.hours[0].code;
+    w.is_day = w.hours[0].is_day;
+    w.n_days = WEATHER_DAYS;
+    for (int i = 0; i < WEATHER_DAYS; i++) {
+        weather_day_t *d = &w.days[i];
+        struct tm dt;
+        localtime_r(&midnight, &dt);
+        dt.tm_mday += i;
+        dt.tm_isdst = -1;
+        d->t = mktime(&dt);
+        d->code = DAY_CODES[i];
+        d->hi_c = 15.0f - (float)((i * 7) % 5);
+        d->lo_c = d->hi_c - 8.0f;
+        d->precip_pct = (uint8_t)(i * 15);
+    }
+    weather_set(&w);
 }
 
 // The simulator has no backlight: imitate dimming with a black overlay.
@@ -247,11 +301,14 @@ int main(int argc, char **argv)
     radar_configure(SIM_LAT, SIM_LON, 30);
     sim_traffic(NULL);
     lv_timer_create(sim_traffic, 5000, NULL);
+    weather_configure(false, true);
+    lv_timer_create(sim_weather, 15 * 60 * 1000, NULL);
 
     add_dimmer();  // before the round mask, so it sits underneath
     clock_ui_set_brightness_cb(sim_brightness);
     clock_ui_set_time_source(sim_time);
     clock_ui_start(face, NULL);
+    sim_weather(NULL);
     clock_ui_set_hold_cb(8000, on_hold);
     if (setup) {
         show_setup();

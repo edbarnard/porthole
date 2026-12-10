@@ -14,6 +14,7 @@ typedef struct {
     char tz[64];   // POSIX TZ string
     char lat[16];  // radar centre, decimal degrees as typed; empty = radar off
     char lon[16];
+    char units[2];  // "C" or "F"
 } clock_config_t;
 
 void settings_init(void);
@@ -73,3 +74,9 @@ void ota_confirm_when_healthy(void);
 
 // radar_fetch.c: polls adsb.fi for aircraft while the radar face is shown.
 void radar_fetch_start(void);
+// GET a URL into a malloc'd PSRAM buffer (NUL-terminated; free it). Returns the HTTP
+// status, or -1 if there was no connection.
+int http_get_psram(const char *url, const char *user_agent, char **out);
+
+// weather_fetch.c: fetches the Open-Meteo forecast while the weather face is shown.
+void weather_fetch_start(const clock_config_t *cfg);

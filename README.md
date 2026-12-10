@@ -9,13 +9,13 @@ Wi-Fi updates (OTA) with automatic rollback · a desktop simulator for designing
 
 ## Faces
 
-![The ten faces](docs/screenshots/all-faces.png)
+![The eleven faces](docs/screenshots/all-faces.png)
 
 Swipe left or right to switch faces. From the top left: analog, seven-segment, Earth time in
 D'Ni numerals, true D'Ni time, Earth time with seconds in D'Ni numerals, a flight radar, a
 classic Mac desktop with a dogcow wandering along the bottom, a snowy Christmas tree
-with twinkling lights and a countdown to Christmas, today's phase of the Moon, and a
-starship console with a stardate.
+with twinkling lights and a countdown to Christmas, today's phase of the Moon, a
+starship console with a stardate, and a weather forecast.
 These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has each face on its own.
 
 ## Layout
@@ -28,7 +28,8 @@ components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simul
   src/faces/*.c         one file per face (face_radar.c is a flight radar, not a clock;
                         face_mac.c draws pixel art into a canvas; face_xmas.c draws its
                         scene once into a canvas and animates snow over it; face_moon.c
-                        renders the lit Moon from a generated surface map)
+                        renders the lit Moon from a generated surface map; face_weather.c
+                        draws its icons from circles and lines)
 sim/                  SDL desktop simulator (same LVGL version and fonts)
 tools/ota.sh          push a build to the clock over Wi-Fi
 partitions.csv        2 × 4 MB app slots (OTA), 7 MB "assets" partition (LittleFS, not used yet)
@@ -77,7 +78,7 @@ After a flash in download mode, press RESET to start the firmware.
 A clock with no saved Wi-Fi opens an open network called `Clock-Setup-XXXX` and shows a QR
 code for it. Join it with a phone; the setup page should pop up by itself (otherwise open
 `http://192.168.4.1`). Pick your network, enter its password, and optionally set the time zone,
-radar location and an admin password. The clock tries the Wi-Fi password before saving it and
+location (for the radar and weather) and an admin password. The clock tries the Wi-Fi password before saving it and
 shows its address when it connects, then restarts.
 
 Afterwards the same page is at `http://clock.local/`. It asks for the admin password if one
@@ -126,7 +127,7 @@ The same applies to `build/` and `managed_components/`.
 
 ## Flight radar face
 
-The last face shows live air traffic around a fixed point, using the free
+The radar face shows live air traffic around a fixed point, using the free
 [adsb.fi open data API](https://github.com/adsbfi/opendata) (no key; about 1 request/s allowed).
 The clock polls every 5 s, and only while that face is on screen. Between polls it moves each
 aircraft along its track. Set the centre on the settings page; that position is sent to
@@ -136,6 +137,15 @@ Swipe up for a wider range and down to zoom in (15/30/60/120/240 km to the outer
 altitude (amber low, through green, to cyan and violet high). The nearest 8 aircraft get a
 callsign tag. Aircraft just outside the range appear as dots on the rim, and aircraft on the
 ground are hidden. The simulator feeds the face with made-up traffic.
+
+## Weather face
+
+The weather face shows the current conditions, the next 24 hours (temperature curve, chance
+of rain as bars, night shaded) and the next four days, from the free
+[Open-Meteo](https://open-meteo.com) API (no key). It uses the location from the settings
+page, rounded to about 100 m, and fetches only while the face is on screen, at most every
+15 minutes. Choose Celsius or Fahrenheit under **Location** on the settings page. The
+simulator feeds the face with a made-up forecast.
 
 ## Adding a face
 

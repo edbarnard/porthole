@@ -120,14 +120,15 @@ static int parse(const char *body)
 }
 
 // GET the URL into a PSRAM buffer. Returns the HTTP status, or -1 on a transport error.
-static int http_get(const char *url, char **out)
+// Also used by weather_fetch.c.
+int http_get_psram(const char *url, const char *user_agent, char **out)
 {
     *out = NULL;
     esp_http_client_config_t cfg = {
         .url = url,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .timeout_ms = 8000,
-        .user_agent = "esp32-clock-radar",
+        .user_agent = user_agent,
         .buffer_size = 4096,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
@@ -177,7 +178,7 @@ static void fetch_once(void)
              ceilf(dist_nm));
 
     char *body;
-    int status = http_get(url, &body);
+    int status = http_get_psram(url, "esp32-clock-radar", &body);
     if (status != 200) {
         char msg[24];
         if (status < 0) {
