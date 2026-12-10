@@ -1,7 +1,7 @@
 // Wi-Fi: station mode with automatic reconnect when a network is saved, otherwise
 // setup mode. Plus mDNS (<hostname>.local).
 //
-// Setup mode: the clock opens its own open network "Clock-Setup-XXXX" (AP + station,
+// Setup mode: the clock opens its own open network "Porthole-Setup-XXXX" (AP + station,
 // so it can still scan and test credentials), answers every DNS name with its own
 // address so phones pop up the setup page (captive portal), and shows how to join on
 // screen. It starts on a fresh clock, or on request (holding the screen); a requested
@@ -44,7 +44,7 @@ static net_scan_t s_scan;
 
 #define ADDRESS_TOAST_MS 10000
 
-// Put the address on screen (clock.local doesn't resolve on every network): for a few
+// Put the address on screen (porthole.local doesn't resolve on every network): for a few
 // seconds after the first connection or a new address, and in the hold-for-setup hint.
 static void show_address(void)
 {
@@ -114,7 +114,7 @@ void net_start(clock_config_t *cfg)
 
     ESP_ERROR_CHECK(mdns_init());
     mdns_hostname_set(CONFIG_CLOCK_HOSTNAME);
-    mdns_instance_name_set("Desk clock");
+    mdns_instance_name_set("Porthole clock");
     mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
 
     if (!cfg->ssid[0]) {
@@ -202,7 +202,7 @@ void net_enter_setup(bool timeout)
 
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-    snprintf(s_ap_ssid, sizeof(s_ap_ssid), "Clock-Setup-%02X%02X", mac[4], mac[5]);
+    snprintf(s_ap_ssid, sizeof(s_ap_ssid), "Porthole-Setup-%02X%02X", mac[4], mac[5]);
     if (!s_ap) {
         s_ap = esp_netif_create_default_wifi_ap();
         // DHCP option 114 tells newer phones where the setup page is.
@@ -225,7 +225,7 @@ void net_enter_setup(bool timeout)
     snprintf(qr, sizeof(qr), "WIFI:T:nopass;S:%s;;", s_ap_ssid);
     snprintf(text, sizeof(text), "Scan to join Wi-Fi\n%s\nthen open " SETUP_IP, s_ap_ssid);
     lvgl_port_lock(0);
-    clock_ui_show_panel("Clock setup", qr, text);
+    clock_ui_show_panel("Porthole setup", qr, text);
     lvgl_port_unlock();
 
     if (timeout) {

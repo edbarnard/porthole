@@ -192,7 +192,7 @@ static void fetch_once(void)
              ceilf(dist_nm));
 
     char *body;
-    int status = http_get_psram(url, "esp32-clock-radar", &body);
+    int status = http_get_psram(url, "porthole-radar", &body);
     if (status != 200) {
         char msg[24];
         if (status < 0) {

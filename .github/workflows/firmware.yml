@@ -1,6 +1,6 @@
 # Builds the firmware for every push to a branch clocks can follow, and publishes it as
 # the release "channel-<branch>" with two files:
-#   clock.bin      the firmware
+#   porthole.bin      the firmware
 #   manifest.json  {"version": "0.10.0-main+1a2b3c4", "commit": ..., "size": ..., "sha256": ...}
 # Clocks following that branch (main/update.c) read the manifest and install the build
 # when its version differs from theirs. Keep the branch list in step with
@@ -38,11 +38,11 @@ jobs:
 
           version=$(python3 -c 'import json; print(json.load(open("build/project_description.json"))["project_version"])')
           mkdir -p out
-          cp build/clock.bin out/
+          cp build/porthole.bin out/
           cat > out/manifest.json <<EOF
           {"version": "$version", "branch": "$GITHUB_REF_NAME", "commit": "$GITHUB_SHA",
-           "built": "$(date -u +%Y-%m-%dT%H:%M:%SZ)", "size": $(stat -c %s out/clock.bin),
-           "sha256": "$(sha256sum out/clock.bin | cut -d' ' -f1)"}
+           "built": "$(date -u +%Y-%m-%dT%H:%M:%SZ)", "size": $(stat -c %s out/porthole.bin),
+           "sha256": "$(sha256sum out/porthole.bin | cut -d' ' -f1)"}
           EOF
           cat out/manifest.json
 
@@ -69,10 +69,10 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             # Firmware first, then the manifest: a clock that sees the new manifest finds the new file.
-            gh release upload "$TAG" clock.bin --clobber
+            gh release upload "$TAG" porthole.bin --clobber
             gh release upload "$TAG" manifest.json --clobber
             gh release edit "$TAG" --notes "$notes"
           else
-            gh release create "$TAG" clock.bin manifest.json --target "$GITHUB_SHA" \
+            gh release create "$TAG" porthole.bin manifest.json --target "$GITHUB_SHA" \
               --title "Firmware: ${GITHUB_REF_NAME}" --notes "$notes" --prerelease --latest=false
           fi

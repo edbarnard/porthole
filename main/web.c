@@ -203,7 +203,7 @@ static bool authorized(httpd_req_t *req)
         }
     }
     httpd_resp_set_status(req, "401 Unauthorized");
-    httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"clock\"");
+    httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"porthole\"");
     httpd_resp_sendstr(req, "Admin password required.\n");
     return false;
 }
@@ -226,7 +226,7 @@ static void page_start(httpd_req_t *req, const char *refresh)
     if (refresh) {
         putf(req, "<meta http-equiv=\"refresh\" content=\"%s\">", refresh);
     }
-    put(req, "<title>Clock settings</title><style>"
+    put(req, "<title>Porthole settings</title><style>"
              "body{font-family:-apple-system,system-ui,sans-serif;max-width:30em;margin:1.5em auto;padding:0 1em;"
              "background:#111;color:#ddd;line-height:1.4}h1{font-size:1.4em}a{color:#8cf}"
              "fieldset{border:1px solid #333;border-radius:8px;margin:1em 0;padding:.4em 1em 1em}legend{color:#8cf}"
@@ -239,7 +239,7 @@ static void page_start(httpd_req_t *req, const char *refresh)
              ".ok{background:#10261a;border-left-color:#3b7}"
              ".face{display:flex;align-items:center;gap:.4em;border-bottom:1px solid #2a2a2a}"
              ".face label{flex:1;margin:.5em 0}.face input{width:auto;margin-right:.5em}"
-             ".face button{margin:.25em 0;padding:.3em .8em;background:#333}</style></head><body><h1>Clock settings</h1>");
+             ".face button{margin:.25em 0;padding:.3em .8em;background:#333}</style></head><body><h1>Porthole settings</h1>");
 }
 
 static void page_end(httpd_req_t *req)

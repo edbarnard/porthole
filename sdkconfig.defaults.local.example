@@ -6,7 +6,7 @@
 # clock opens a setup network and you enter them on its page (stored on the clock, in NVS).
 #
 # Name on the network (http://<name>.local/)
-# CONFIG_CLOCK_HOSTNAME="clock"
+# CONFIG_CLOCK_HOSTNAME="porthole"
 # Time zone until one is chosen on the settings page, as a POSIX TZ string
 # (https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv)
 # CONFIG_CLOCK_TIMEZONE="PST8PDT,M3.2.0,M11.1.0"

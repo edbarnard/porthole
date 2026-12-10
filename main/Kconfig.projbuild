@@ -1,11 +1,11 @@
-menu "Clock"
+menu "Porthole"
 
     # Wi-Fi, radar location and the admin password are not build settings: they are
     # entered on the clock's setup page and stored in NVS (see main/settings.c).
 
     config CLOCK_HOSTNAME
         string "Hostname"
-        default "clock"
+        default "porthole"
         help
             DHCP and mDNS name; the device answers at <hostname>.local.
 
