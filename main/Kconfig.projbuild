@@ -4,10 +4,12 @@ menu "Porthole"
     # entered on the clock's setup page and stored in NVS (see main/settings.c).
 
     config CLOCK_HOSTNAME
-        string "Hostname"
-        default "porthole"
+        string "Default network name"
+        default ""
         help
-            DHCP and mDNS name; the device answers at <hostname>.local.
+            DHCP and mDNS name (the clock answers at <name>.local) until one is set on the
+            settings page. Empty: "porthole-XXXX", with XXXX as in the setup network's name,
+            so clocks don't clash.
 
     config CLOCK_TIMEZONE
         string "Default time zone (POSIX TZ string)"

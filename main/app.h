@@ -16,6 +16,7 @@ typedef struct {
     char lat[16];  // radar centre, decimal degrees as typed; empty = radar off
     char lon[16];
     char units[2];  // "C" or "F"
+    char name[33];  // network name (<name>.local); empty = porthole-XXXX
 } clock_config_t;
 
 void settings_init(void);
@@ -39,6 +40,7 @@ void settings_get_update_branch(char *out, size_t len);  // "" = not chosen (the
 void settings_set_update_branch(const char *branch);
 bool settings_get_update_auto(void);  // install updates overnight (default on)
 void settings_set_update_auto(bool on);
+void settings_forget_wifi(void);    // just the saved network: the next start opens setup
 void settings_factory_reset(void);  // erases all of NVS; restart afterwards
 
 // display.c: LCD + touch + LVGL task (esp_lvgl_port). Returns the display.
@@ -64,6 +66,12 @@ void net_enter_setup(bool timeout);  // blocking; `timeout`: restart if setup is
 void net_request_setup(void);        // the same from the LVGL task, done in the background
 const net_scan_t *net_scan_results(void);
 const char *net_ip(void);  // station address once connected, else ""
+const char *net_hostname(void);  // this clock's name on the network (<name>.local)
+// The network name settings `name` give: itself, or the default "porthole-XXXX" (XXXX as in
+// the setup network's name) when empty.
+void net_name_for(const char *name, char *out, size_t len);
+bool net_name_valid(const char *name);  // 1-32 of a-z, 0-9 and '-', not starting/ending with '-'
+void net_forget_wifi(void);  // forget the saved network everywhere (also older firmware's copy)
 // Setup mode: try joining a network. On failure `why` says what went wrong.
 esp_err_t net_try_station(const char *ssid, const char *pass, int timeout_ms, char *why, size_t why_len);
 

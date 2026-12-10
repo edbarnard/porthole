@@ -76,9 +76,10 @@ tools/flash.sh            # latest main build; or: tools/flash.sh beta
 It downloads the branch's complete image (`porthole-full.bin`: bootloader, partition table
 and firmware) from the GitHub release, checks it, and writes it to the board with esptool.
 If esptool isn't installed it offers to put it in `tools/.venv-flash` (only this script uses
-it). `--erase` wipes a used board first (old settings included), `-p PORT` picks the serial
-port, and `--file F.bin` writes a local complete image. The clock then starts Wi-Fi setup
-and from then on follows that branch.
+it). Before writing it shows what goes to which port and asks; writing replaces the
+board's firmware and settings. `-p PORT` picks the serial port, `--file F.bin` writes a local
+complete image, `--dry-run` stops before writing and `--yes` skips the question. The clock
+then starts Wi-Fi setup and from then on follows that branch.
 
 ## Build and flash (USB)
 
@@ -95,12 +96,19 @@ After a flash in download mode, press RESET to start the firmware.
 A clock with no saved Wi-Fi opens an open network called `Porthole-Setup-XXXX` and shows a QR
 code for it. Join it with a phone; the setup page should pop up by itself (otherwise open
 `http://192.168.4.1`). Pick your network, enter its password, and optionally set the time zone,
-location (for the radar and weather) and an admin password. The clock tries the Wi-Fi password before saving it and
-shows its address when it connects, then restarts.
+location (for the radar and weather), a name and an admin password. The clock tries the Wi-Fi
+password before saving it and shows its address when it connects, then restarts.
 
-Afterwards the same page is at `http://porthole.local/`. It asks for the admin password if one
+Each clock has a network name: `porthole-XXXX` by default (the same four characters as its
+setup network), or whatever you set under **Clock name**, e.g. `kitchen`. Afterwards the
+settings page is at `http://<name>.local/`, e.g. `http://porthole-a53c.local/`; the clock
+shows the address (and its IP, for networks where `.local` doesn't work) when it connects
+and while you hold the screen. It asks for the admin password if one
 is set (any user name), and you can remove the password there. Saved passwords are never
-shown. The page also has a factory reset.
+shown. The page also has a factory reset, and **Forget Wi-Fi**: it erases only the saved
+network and restarts into setup, as a new clock does. Use it to set a clock up for someone
+else: choose faces, location and so on, then forget your Wi-Fi; the owner joins
+`Porthole-Setup-XXXX` and picks theirs, keeping everything else.
 
 Under **Faces** you choose which faces swiping goes through, in what order, and which face
 to show after a restart (by default, the one that was showing). Saving faces applies at once,
@@ -114,10 +122,10 @@ Everything is stored in NVS (namespace `clock`), as are the last face and the ra
 
 ## Update over Wi-Fi
 
-`http://porthole.local/status` returns JSON with the firmware version. To push a new build:
+`http://<name>.local/status` returns JSON with the firmware version. To push a new build:
 
 ```sh
-idf.py build && tools/ota.sh            # or: tools/ota.sh 192.168.1.50
+idf.py build && tools/ota.sh kitchen.local     # or the clock's IP address
 ```
 
 The admin password is optional. Without one, anyone on your network can change the settings

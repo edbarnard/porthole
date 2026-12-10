@@ -52,6 +52,7 @@ void settings_load(clock_config_t *cfg)
     get_str(h, "lat", cfg->lat, sizeof(cfg->lat), "");
     get_str(h, "lon", cfg->lon, sizeof(cfg->lon), "");
     get_str(h, "units", cfg->units, sizeof(cfg->units), "C");
+    get_str(h, "name", cfg->name, sizeof(cfg->name), "");
     nvs_close(h);
 }
 
@@ -62,9 +63,9 @@ esp_err_t settings_save(const clock_config_t *cfg)
     if (err != ESP_OK) {
         return err;
     }
-    const char *keys[] = {"ssid", "pass", "tz", "lat", "lon", "units"};
-    const char *vals[] = {cfg->ssid, cfg->pass, cfg->tz, cfg->lat, cfg->lon, cfg->units};
-    for (int i = 0; i < 6 && err == ESP_OK; i++) {
+    const char *keys[] = {"ssid", "pass", "tz", "lat", "lon", "units", "name"};
+    const char *vals[] = {cfg->ssid, cfg->pass, cfg->tz, cfg->lat, cfg->lon, cfg->units, cfg->name};
+    for (int i = 0; i < 7 && err == ESP_OK; i++) {
         err = nvs_set_str(h, keys[i], vals[i]);
     }
     if (err == ESP_OK) {
@@ -261,6 +262,17 @@ void settings_get_update_branch(char *out, size_t len)
 void settings_set_update_branch(const char *branch) { set_str_key("upd_branch", branch); }
 bool settings_get_update_auto(void) { return get_i32("upd_auto", 1) != 0; }
 void settings_set_update_auto(bool on) { set_i32("upd_auto", on ? 1 : 0); }
+
+void settings_forget_wifi(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NS, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_erase_key(h, "ssid");
+        nvs_erase_key(h, "pass");
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
 
 void settings_factory_reset(void)
 {

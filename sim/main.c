@@ -327,7 +327,7 @@ int main(int argc, char **argv)
     }
     if (address) {  // as the device does when it connects
         char text[96];
-        snprintf(text, sizeof(text), "Access settings at:\nhttp://porthole.local\nhttp://%s", address);
+        snprintf(text, sizeof(text), "Access settings at:\nhttp://porthole-a53c.local\nhttp://%s", address);
         clock_ui_set_address(text);
         clock_ui_show_toast(text, 10000);
     }

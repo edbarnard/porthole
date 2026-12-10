@@ -6,9 +6,12 @@
 #   tools/flash.sh                    main branch, the one USB serial port found
 #   tools/flash.sh beta               another branch
 #   tools/flash.sh -p /dev/ttyACM0    a specific port
-#   tools/flash.sh --erase            erase everything first (a used board: old settings go)
 #   tools/flash.sh --file F.bin       write a local complete image instead of downloading
+#   tools/flash.sh --dry-run          do everything except write to the board
+#   tools/flash.sh --yes              don't ask before writing
+#   tools/flash.sh --erase            erase the whole flash first (rarely needed)
 #
+# Writing the image replaces everything that matters on the board, its settings included.
 # Afterwards the clock opens "Porthole-Setup-XXXX" for Wi-Fi setup, then follows the branch.
 set -euo pipefail
 
@@ -16,12 +19,16 @@ BRANCH=main
 PORT=""
 ERASE=0
 FILE=""
+DRY=0
+YES=0
 while [ $# -gt 0 ]; do
     case "$1" in
         -p|--port) PORT="$2"; shift 2 ;;
         --erase) ERASE=1; shift ;;
         --file) FILE="$2"; shift 2 ;;
-        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --dry-run) DRY=1; shift ;;
+        -y|--yes) YES=1; shift ;;
+        -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) echo "Unknown option $1 (try --help)" >&2; exit 1 ;;
         *) BRANCH="$1"; shift ;;
     esac
@@ -83,6 +90,9 @@ if [ -z "$FILE" ]; then
     version=$(sed -nE 's/.*"version": *"([^"]+)".*/\1/p' "$TMP/manifest.json")
     echo "Got Porthole $version."
     FILE="$TMP/porthole-full.bin"
+    WHAT="Porthole $version ($BRANCH)"
+else
+    WHAT="$FILE"
 fi
 [ -f "$FILE" ] || { echo "No such file: $FILE" >&2; exit 1; }
 
@@ -104,7 +114,21 @@ if [ -z "$PORT" ]; then
     PORT="${ports[0]}"
 fi
 
-# --- flash
+# --- flash (only after a yes: whatever is on that port gets replaced)
+if [ "$DRY" = 1 ]; then
+    echo "Dry run: would write $WHAT to $PORT$([ "$ERASE" = 1 ] && echo ", after erasing it")."
+    exit 0
+fi
+if [ "$YES" != 1 ]; then
+    if [ ! -t 0 ]; then
+        echo "Not asking without a terminal; add --yes to write $WHAT to $PORT." >&2
+        exit 1
+    fi
+    echo "About to write $WHAT to the board on $PORT."
+    echo "This replaces its firmware and settings (Wi-Fi included)."
+    read -r -p "Go ahead? [y/N] " ok
+    case "$ok" in y|Y|yes) ;; *) echo "Nothing written."; exit 1 ;; esac
+fi
 echo "Writing to the board on $PORT..."
 if [ "$ERASE" = 1 ]; then
     "${ESPTOOL[@]}" --chip esp32s3 -p "$PORT" erase_flash
