@@ -40,17 +40,59 @@ static volatile bool s_setup;
 static volatile uint8_t s_last_reason;
 static char s_ap_ssid[33];
 static char s_ip[16];
+static char s_hostname[33];
 static net_scan_t s_scan;
 
 #define ADDRESS_TOAST_MS 10000
 
-// Put the address on screen (porthole.local doesn't resolve on every network): for a few
+void net_name_for(const char *name, char *out, size_t len)
+{
+    if (name && name[0]) {
+        strlcpy(out, name, len);
+    } else if (CONFIG_CLOCK_HOSTNAME[0]) {
+        strlcpy(out, CONFIG_CLOCK_HOSTNAME, len);
+    } else {
+        uint8_t mac[6];
+        esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);  // the same digits as "Porthole-Setup-XXXX"
+        snprintf(out, len, "porthole-%02x%02x", mac[4], mac[5]);
+    }
+}
+
+bool net_name_valid(const char *name)
+{
+    size_t n = strlen(name);
+    if (n < 1 || n > 32 || name[0] == '-' || name[n - 1] == '-') {
+        return false;
+    }
+    for (size_t i = 0; i < n; i++) {
+        char c = name[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+const char *net_hostname(void)
+{
+    return s_hostname;
+}
+
+void net_forget_wifi(void)
+{
+    settings_forget_wifi();
+    // Also the copy firmware before 0.6 left in the Wi-Fi driver's storage: net_start()
+    // would otherwise adopt it again on the next start.
+    esp_wifi_restore();
+}
+
+// Put the address on screen (<name>.local doesn't resolve on every network): for a few
 // seconds after the first connection or a new address, and in the hold-for-setup hint.
 static void show_address(void)
 {
     static char shown[16];
     char url[96];
-    snprintf(url, sizeof(url), "Access settings at:\nhttp://%s.local\nhttp://%s", CONFIG_CLOCK_HOSTNAME, s_ip);
+    snprintf(url, sizeof(url), "Access settings at:\nhttp://%s.local\nhttp://%s", s_hostname, s_ip);
     if (!lvgl_port_lock(1000)) {
         return;  // don't hold up the event loop if the UI is busy
     }
@@ -80,7 +122,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *ev = data;
         snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&ev->ip_info.ip));
-        ESP_LOGI(TAG, "Connected, IP %s (http://%s.local/)", s_ip, CONFIG_CLOCK_HOSTNAME);
+        ESP_LOGI(TAG, "Connected, IP %s (http://%s.local/)", s_ip, s_hostname);
         xEventGroupSetBits(s_events, CONNECTED_BIT);
         show_address();
     }
@@ -92,8 +134,9 @@ void net_start(clock_config_t *cfg)
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
+    net_name_for(cfg->name, s_hostname, sizeof(s_hostname));
     s_sta = esp_netif_create_default_wifi_sta();
-    esp_netif_set_hostname(s_sta, CONFIG_CLOCK_HOSTNAME);
+    esp_netif_set_hostname(s_sta, s_hostname);
 
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));
@@ -113,8 +156,10 @@ void net_start(clock_config_t *cfg)
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
 
     ESP_ERROR_CHECK(mdns_init());
-    mdns_hostname_set(CONFIG_CLOCK_HOSTNAME);
-    mdns_instance_name_set("Porthole clock");
+    mdns_hostname_set(s_hostname);
+    char instance[48];
+    snprintf(instance, sizeof(instance), "Porthole %s", s_hostname);
+    mdns_instance_name_set(instance);
     mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
 
     if (!cfg->ssid[0]) {

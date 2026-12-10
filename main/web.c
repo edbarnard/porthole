@@ -226,7 +226,8 @@ static void page_start(httpd_req_t *req, const char *refresh)
     if (refresh) {
         putf(req, "<meta http-equiv=\"refresh\" content=\"%s\">", refresh);
     }
-    put(req, "<title>Porthole settings</title><style>"
+    putf(req, "<title>%s - Porthole</title>", net_hostname());
+    put(req, "<style>"
              "body{font-family:-apple-system,system-ui,sans-serif;max-width:30em;margin:1.5em auto;padding:0 1em;"
              "background:#111;color:#ddd;line-height:1.4}h1{font-size:1.4em}a{color:#8cf}"
              "fieldset{border:1px solid #333;border-radius:8px;margin:1em 0;padding:.4em 1em 1em}legend{color:#8cf}"
@@ -381,7 +382,16 @@ static void settings_page(httpd_req_t *req, const clock_config_t *c, const char 
         faces_form(req);
         updates_form(req);
     }
-    put(req, "<form method=\"post\" action=\"/save\"><fieldset><legend>Wi-Fi</legend><label>Network</label>");
+    char def[33];
+    net_name_for("", def, sizeof(def));
+    put(req, "<form method=\"post\" action=\"/save\"><fieldset><legend>Clock name</legend>"
+             "<input name=\"name\" maxlength=\"32\" autocapitalize=\"none\" pattern=\"[a-zA-Z0-9-]*\" placeholder=\"");
+    put_esc(req, def);
+    put(req, "\" value=\"");
+    put_esc(req, c->name);
+    putf(req, "\"><p class=\"note\">The clock answers at <b>&lt;name&gt;.local</b>, e.g. kitchen.local. Letters, "
+              "digits and hyphens. Empty: %s.</p></fieldset>", def);
+    put(req, "<fieldset><legend>Wi-Fi</legend><label>Network</label>");
 
     const net_scan_t *scan = net_scan_results();
     if (scan->count) {
@@ -454,7 +464,13 @@ static void settings_page(httpd_req_t *req, const clock_config_t *c, const char 
     if (!net_in_setup()) {
         put(req, "<form method=\"post\" action=\"/reset\" onsubmit=\"return confirm("
                  "'Erase all settings, including Wi-Fi? The clock restarts in setup mode.')\">"
-                 "<button class=\"danger\">Factory reset</button></form>");
+                 "<button class=\"danger\">Factory reset</button></form>"
+                 "<form method=\"post\" action=\"/forget\" onsubmit=\"return confirm("
+                 "'Forget the Wi-Fi network? Everything else is kept. The clock restarts in setup mode, ready for "
+                 "its owner to pick their own network.')\">"
+                 "<button class=\"secondary\">Forget Wi-Fi</button></form>"
+                 "<p class=\"note\">Forget Wi-Fi prepares the clock for another home: it keeps all other settings "
+                 "and starts with the setup screen, as a new clock does.</p>");
     }
     page_end(req);
 }
@@ -506,8 +522,9 @@ static void try_task(void *arg)
         }
         s_try.state = TRY_OK;
         ESP_LOGI(TAG, "Joined \"%s\"; settings saved", s_try.cfg.ssid);
-        char text[96];
-        snprintf(text, sizeof(text), "http://%s.local\n%s\n\nRestarting shortly", CONFIG_CLOCK_HOSTNAME, net_ip());
+        char text[96], name[33];
+        net_name_for(s_try.cfg.name, name, sizeof(name));
+        snprintf(text, sizeof(text), "http://%s.local\n%s\n\nRestarting shortly", name, net_ip());
         lvgl_port_lock(0);
         clock_ui_show_panel("Connected", NULL, text);
         lvgl_port_unlock();
@@ -554,6 +571,10 @@ static esp_err_t save_post(httpd_req_t *req)
     form_get(body, "tz", tz, sizeof(tz));
     form_get(body, "lat", c.lat, sizeof(c.lat));
     form_get(body, "lon", c.lon, sizeof(c.lon));
+    form_get(body, "name", c.name, sizeof(c.name));
+    for (char *p = c.name; *p; p++) {
+        *p = (char)tolower((unsigned char)*p);
+    }
     char units[4];
     form_get(body, "units", units, sizeof(units));
     if (units[0] == 'C' || units[0] == 'F') {
@@ -583,6 +604,8 @@ static esp_err_t save_post(httpd_req_t *req)
         err = "Choose a time zone, or enter a POSIX TZ string.";
     } else if ((c.lat[0] || c.lon[0]) && !(parse_coord(c.lat, 90) && parse_coord(c.lon, 180))) {
         err = "Enter both latitude (-90 to 90) and longitude (-180 to 180) as decimal degrees, or leave both empty.";
+    } else if (c.name[0] && !net_name_valid(c.name)) {
+        err = "Use only letters, digits and hyphens for the clock name (up to 32, not starting or ending with a hyphen).";
     } else if (noadmin[0] && admin[0]) {
         err = "Either enter a new admin password or tick \"Remove the password\", not both.";
     } else if (strcmp(admin, admin2) != 0) {
@@ -628,7 +651,8 @@ static esp_err_t save_post(httpd_req_t *req)
 
 static esp_err_t result_get(httpd_req_t *req)
 {
-    char html[320];
+    char html[320], name[33];
+    net_name_for(s_try.cfg.name, name, sizeof(name));
     switch (s_try.state) {
     case TRY_RUNNING:
         message_page(req, "2", false, "Connecting to your Wi-Fi… This page updates by itself.");
@@ -637,7 +661,7 @@ static esp_err_t result_get(httpd_req_t *req)
         snprintf(html, sizeof(html),
                  "Connected and saved. The clock restarts in a moment. Once your phone is back on your own Wi-Fi, "
                  "settings are at <a href=\"http://%s.local/\">http://%s.local/</a> or http://%s/.",
-                 CONFIG_CLOCK_HOSTNAME, CONFIG_CLOCK_HOSTNAME, net_ip());
+                 name, name, net_ip());
         message_page(req, NULL, true, html);
         break;
     case TRY_FAILED: {
@@ -743,6 +767,21 @@ static esp_err_t updates_post(httpd_req_t *req)
     return ESP_OK;
 }
 
+static esp_err_t forget_post(httpd_req_t *req)
+{
+    if (!authorized(req)) {
+        return ESP_OK;
+    }
+    message_page(req, NULL, true,
+                 "Wi-Fi forgotten. The clock restarts with the setup screen; whoever joins its "
+                 "Porthole-Setup network can then pick theirs. All other settings are kept.");
+    vTaskDelay(pdMS_TO_TICKS(300));
+    net_forget_wifi();
+    ESP_LOGI(TAG, "Wi-Fi forgotten; restarting into setup");
+    restart_later(500);
+    return ESP_OK;
+}
+
 static esp_err_t reset_post(httpd_req_t *req)
 {
     if (!authorized(req)) {
@@ -808,6 +847,7 @@ void web_start(void)
         {.uri = "/updates", .method = HTTP_POST, .handler = updates_post},
         {.uri = "/result", .method = HTTP_GET, .handler = result_get},
         {.uri = "/reset", .method = HTTP_POST, .handler = reset_post},
+        {.uri = "/forget", .method = HTTP_POST, .handler = forget_post},
         {.uri = "/status", .method = HTTP_GET, .handler = status_get},
         {.uri = "/ota", .method = HTTP_POST, .handler = ota_post_handler},
     };
