@@ -353,14 +353,20 @@ static void settings_page(httpd_req_t *req, const clock_config_t *c, const char 
              "<a href=\"https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv\">posix_tz_db</a>.</p>"
              "</fieldset>");
 
-    put(req, "<fieldset><legend>Flight radar location</legend><label>Latitude</label>"
+    put(req, "<fieldset><legend>Location</legend><label>Latitude</label>"
              "<input name=\"lat\" inputmode=\"decimal\" maxlength=\"15\" value=\"");
     put_esc(req, c->lat);
     put(req, "\"><label>Longitude (east is positive)</label><input name=\"lon\" inputmode=\"decimal\" maxlength=\"15\" "
              "value=\"");
     put_esc(req, c->lon);
-    put(req, "\"><p class=\"note\">Decimal degrees, e.g. 51.4775 and -0.4614. Sent to adsb.fi with every request. "
-             "Leave both empty to turn the radar off.</p></fieldset>");
+    put(req, "\"><p class=\"note\">Decimal degrees, e.g. 51.4775 and -0.4614. For the flight radar (sent to "
+             "adsb.fi), the weather (sent to Open-Meteo) and the Moon face. Leave both empty to turn the radar "
+             "and weather off.</p>");
+    bool f = c->units[0] == 'F';
+    putf(req, "<label>Temperatures in</label><select name=\"units\">"
+              "<option value=\"C\"%s>Celsius</option><option value=\"F\"%s>Fahrenheit</option></select>"
+              "</fieldset>",
+         f ? "" : " selected", f ? " selected" : "");
 
     bool has_admin = settings_has_admin();
     putf(req, "<fieldset><legend>Admin password</legend>"
@@ -469,6 +475,12 @@ static esp_err_t save_post(httpd_req_t *req)
     form_get(body, "tz", tz, sizeof(tz));
     form_get(body, "lat", c.lat, sizeof(c.lat));
     form_get(body, "lon", c.lon, sizeof(c.lon));
+    char units[4];
+    form_get(body, "units", units, sizeof(units));
+    if (units[0] == 'C' || units[0] == 'F') {
+        c.units[0] = units[0];
+        c.units[1] = '\0';
+    }
     form_get(body, "admin", admin, sizeof(admin));
     form_get(body, "admin2", admin2, sizeof(admin2));
     form_get(body, "noadmin", noadmin, sizeof(noadmin));

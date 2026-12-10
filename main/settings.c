@@ -41,6 +41,7 @@ void settings_load(clock_config_t *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
     strlcpy(cfg->tz, CONFIG_CLOCK_TIMEZONE, sizeof(cfg->tz));
+    strlcpy(cfg->units, "C", sizeof(cfg->units));
     nvs_handle_t h;
     if (nvs_open(NS, NVS_READONLY, &h) != ESP_OK) {
         return;  // nothing saved yet
@@ -50,6 +51,7 @@ void settings_load(clock_config_t *cfg)
     get_str(h, "tz", cfg->tz, sizeof(cfg->tz), CONFIG_CLOCK_TIMEZONE);
     get_str(h, "lat", cfg->lat, sizeof(cfg->lat), "");
     get_str(h, "lon", cfg->lon, sizeof(cfg->lon), "");
+    get_str(h, "units", cfg->units, sizeof(cfg->units), "C");
     nvs_close(h);
 }
 
@@ -60,9 +62,9 @@ esp_err_t settings_save(const clock_config_t *cfg)
     if (err != ESP_OK) {
         return err;
     }
-    const char *keys[] = {"ssid", "pass", "tz", "lat", "lon"};
-    const char *vals[] = {cfg->ssid, cfg->pass, cfg->tz, cfg->lat, cfg->lon};
-    for (int i = 0; i < 5 && err == ESP_OK; i++) {
+    const char *keys[] = {"ssid", "pass", "tz", "lat", "lon", "units"};
+    const char *vals[] = {cfg->ssid, cfg->pass, cfg->tz, cfg->lat, cfg->lon, cfg->units};
+    for (int i = 0; i < 6 && err == ESP_OK; i++) {
         err = nvs_set_str(h, keys[i], vals[i]);
     }
     if (err == ESP_OK) {

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 # Firmware version, reported by the device and checked by OTA tooling.
-set(PROJECT_VER "0.9.0")
+set(PROJECT_VER "0.10.0")
 
 # Untracked per-machine settings (Wi-Fi credentials, OTA token).
 # Copy sdkconfig.defaults.local.example to sdkconfig.defaults.local.

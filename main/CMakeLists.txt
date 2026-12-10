@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "main.c" "display.c" "net.c" "timekeeping.c" "ota.c" "settings.c" "radar_fetch.c"
+    SRCS "main.c" "display.c" "net.c" "timekeeping.c" "ota.c" "settings.c" "radar_fetch.c" "weather_fetch.c"
          "web.c" "dns_server.c"
     INCLUDE_DIRS "."
     REQUIRES board clock_ui

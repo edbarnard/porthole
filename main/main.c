@@ -2,6 +2,7 @@
 #include "board.h"
 #include "clock_ui.h"
 #include "radar.h"
+#include "weather.h"
 
 #include <stdlib.h>
 
@@ -42,6 +43,7 @@ void app_main(void)
 
     // Empty latitude/longitude give 0,0, which the radar treats as "no location".
     radar_configure(atof(cfg.lat), atof(cfg.lon), settings_get_radar_km());
+    weather_configure(cfg.units[0] == 'F', radar_has_location());
 
     lvgl_port_lock(0);
     clock_ui_set_brightness_cb(set_brightness);
@@ -59,5 +61,6 @@ void app_main(void)
     timekeeping_start_sntp();
     web_start();
     radar_fetch_start();
+    weather_fetch_start(&cfg);
     ota_confirm_when_healthy();
 }
