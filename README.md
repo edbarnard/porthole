@@ -32,6 +32,7 @@ components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simul
                         draws its icons from circles and lines)
 sim/                  SDL desktop simulator (same LVGL version and fonts)
 tools/ota.sh          push a build to the clock over Wi-Fi
+.github/workflows/    GitHub build that publishes firmware for clocks to pull
 partitions.csv        2 × 4 MB app slots (OTA), 7 MB "assets" partition (LittleFS, not used yet)
 ```
 
@@ -110,6 +111,33 @@ The image goes into the inactive app slot and the clock reboots into it. The new
 only keeps itself if, within 90 s, it reconnects to Wi-Fi or reaches setup mode. If it crashes
 or can't get there, the bootloader goes back to the previous version, so a bad build can't
 leave the clock unreachable.
+
+## Updates from GitHub
+
+[`.github/workflows/firmware.yml`](.github/workflows/firmware.yml) builds every push to `main`
+or `beta` and publishes it as the release `channel-main` or `channel-beta` (`clock.bin` and a
+`manifest.json`). The repository has to be public, so clocks can download without a token.
+These builds have the repository built in and a version like `0.10.0-beta+1a2b3c4`.
+
+A clock running such a build checks its branch a minute after connecting and then every 6
+hours. Any version different from its own counts as an update, so switching from `beta` back
+to `main` works too. When one is there:
+
+- a small **Update available: tap** button appears at the bottom of the screen; tap it, then
+  tap again to install;
+- the settings page's **Updates** section shows it, with **Install now**;
+- if **Install updates automatically at night** is ticked (the default), the clock installs it
+  between 3 and 4 am.
+
+Choose the branch in the same section. Rollback works as for pushed updates. There is no
+signature check: downloads are HTTPS from the repository fixed in the build, so guarding the
+GitHub account (two-factor login, nobody else pushing to these branches) is what protects the
+clocks.
+
+Local builds have no repository built in and only update by push. A local build pushed to a
+clock that follows a branch stays until you install the branch's build yourself: automatic
+updates skip versions without a `+commit`. To add a branch, list it in the workflow and in
+`CONFIG_CLOCK_UPDATE_BRANCHES`.
 
 ## Simulator
 

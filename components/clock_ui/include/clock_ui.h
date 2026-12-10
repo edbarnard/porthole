@@ -51,6 +51,12 @@ void clock_ui_hide_panel(void);
 // A short caption near the bottom of the screen for `ms`, e.g. the address after connecting.
 void clock_ui_show_toast(const char *text, uint32_t ms);
 
+// A small button at the bottom edge, e.g. "Update available". The first tap asks for a
+// second ("Tap again to install"); the second hides it and calls `cb` (in the LVGL task).
+// NULL text hides it.
+typedef void (*clock_ui_tap_cb_t)(void);
+void clock_ui_set_update_badge(const char *text, clock_ui_tap_cb_t cb);
+
 // Text shown above the hold countdown, e.g. where the settings page is; "" or NULL for none.
 void clock_ui_set_address(const char *text);
 

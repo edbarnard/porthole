@@ -65,6 +65,86 @@ void clock_ui_show_toast(const char *text, uint32_t ms)
     lv_timer_set_auto_delete(s_toast_timer, true);
 }
 
+// --- "Update available" button: a small pill at the bottom edge. The first tap asks
+// for a second one, so a stray touch doesn't start an install.
+
+#define CONFIRM_MS 5000
+#define BADGE_IDLE 0x2B5CA8
+#define BADGE_CONFIRM 0xC0602A
+
+static lv_obj_t *s_badge;
+static char s_badge_text[48];
+static clock_ui_tap_cb_t s_badge_cb;
+static lv_timer_t *s_confirm_timer;
+
+static void badge_idle(void)
+{
+    if (s_confirm_timer) {
+        lv_timer_delete(s_confirm_timer);
+        s_confirm_timer = NULL;
+    }
+    if (s_badge) {
+        lv_label_set_text(s_badge, s_badge_text);
+        lv_obj_set_style_bg_color(s_badge, lv_color_hex(BADGE_IDLE), 0);
+    }
+}
+
+static void confirm_expired(lv_timer_t *t)
+{
+    (void)t;
+    s_confirm_timer = NULL;  // one-shot, deletes itself
+    badge_idle();
+}
+
+static void badge_clicked(lv_event_t *e)
+{
+    (void)e;
+    if (!s_confirm_timer) {
+        lv_label_set_text(s_badge, "Tap again to install");
+        lv_obj_set_style_bg_color(s_badge, lv_color_hex(BADGE_CONFIRM), 0);
+        s_confirm_timer = lv_timer_create(confirm_expired, CONFIRM_MS, NULL);
+        lv_timer_set_repeat_count(s_confirm_timer, 1);
+        lv_timer_set_auto_delete(s_confirm_timer, true);
+        return;
+    }
+    clock_ui_tap_cb_t cb = s_badge_cb;
+    clock_ui_set_update_badge(NULL, NULL);
+    if (cb) {
+        cb();
+    }
+}
+
+void clock_ui_set_update_badge(const char *text, clock_ui_tap_cb_t cb)
+{
+    if (!text) {
+        badge_idle();
+        if (s_badge) {
+            lv_obj_delete(s_badge);
+            s_badge = NULL;
+        }
+        s_badge_cb = NULL;
+        return;
+    }
+    strlcpy(s_badge_text, text, sizeof(s_badge_text));
+    s_badge_cb = cb;
+    if (!s_badge) {
+        s_badge = lv_label_create(lv_layer_top());
+        lv_obj_set_style_text_font(s_badge, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(s_badge, lv_color_white(), 0);
+        lv_obj_set_style_bg_opa(s_badge, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(s_badge, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_pad_hor(s_badge, 14, 0);
+        lv_obj_set_style_pad_ver(s_badge, 6, 0);
+        lv_obj_set_ext_click_area(s_badge, 12);
+        lv_obj_add_flag(s_badge, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(s_badge, badge_clicked, LV_EVENT_CLICKED, NULL);
+        lv_obj_align(s_badge, LV_ALIGN_BOTTOM_MID, 0, -14);
+    }
+    if (!s_confirm_timer) {
+        badge_idle();
+    }
+}
+
 void clock_ui_set_address(const char *text)
 {
     strlcpy(s_address, text ? text : "", sizeof(s_address));

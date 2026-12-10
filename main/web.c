@@ -234,7 +234,7 @@ static void page_start(httpd_req_t *req, const char *refresh)
              "input,select{width:100%;box-sizing:border-box;padding:.55em;font-size:1em;background:#222;color:#eee;"
              "border:1px solid #444;border-radius:6px;margin:.15em 0}"
              "button{margin:.6em 0;padding:.7em 1.4em;font-size:1em;border:0;border-radius:6px;background:#2a7;color:#fff}"
-             ".danger{background:#933}.note{color:#999;font-size:.85em;margin:.3em 0}"
+             ".danger{background:#933}.secondary{background:#345;margin:0 .5em}.note{color:#999;font-size:.85em;margin:.3em 0}"
              ".msg{background:#2a2410;border-left:4px solid #db3;padding:.6em .8em;margin:1em 0}"
              ".ok{background:#10261a;border-left-color:#3b7}"
              ".face{display:flex;align-items:center;gap:.4em;border-bottom:1px solid #2a2a2a}"
@@ -300,6 +300,73 @@ static void faces_form(httpd_req_t *req)
              "if(o)p.insertBefore(d<0?r:o,d<0?o:r)}</script>");
 }
 
+static void ago(char *out, size_t len, time_t t)
+{
+    long s = (long)(time(NULL) - t);
+    if (s < 90) {
+        snprintf(out, len, "just now");
+    } else if (s < 90 * 60) {
+        snprintf(out, len, "%ld min ago", s / 60);
+    } else {
+        snprintf(out, len, "%ld h ago", s / 3600);
+    }
+}
+
+static void updates_form(httpd_req_t *req)
+{
+    const char *running = esp_app_get_description()->version;
+    update_info_t u;
+    update_get(&u);
+    put(req, "<form method=\"post\" action=\"/updates\"><fieldset><legend>Updates</legend>");
+    putf(req, "<p class=\"note\">Running %s.</p>", running);
+    if (u.state == UPDATE_OFF) {
+        put(req, "<p class=\"note\">This firmware was built without an update source, so it only updates "
+                 "when one is pushed to it (tools/ota.sh).</p></fieldset></form>");
+        return;
+    }
+    put(req, "<label>Follow branch</label><select name=\"branch\">");
+    for (int i = 0; update_branch_name(i); i++) {
+        const char *b = update_branch_name(i);
+        putf(req, "<option value=\"%s\"%s>%s%s</option>", b, strcmp(b, u.branch) ? "" : " selected", b,
+             i == 0 ? " (stable)" : "");
+    }
+    putf(req, "</select><label class=\"face\"><input type=\"checkbox\" name=\"auto\" value=\"1\"%s>"
+              "Install updates automatically at night (3&ndash;4 am)</label>",
+         u.automatic ? " checked" : "");
+    if (!strchr(running, '+')) {
+        put(req, "<p class=\"note\">This firmware was built locally, so it is not replaced automatically. "
+                 "Install the branch's build below to start following it.</p>");
+    }
+
+    char when[24] = "";
+    if (u.checked) {
+        ago(when, sizeof(when), u.checked);
+    }
+    bool newer = u.latest[0] && strcmp(u.latest, running) != 0;
+    put(req, "<p class=\"note\">");
+    switch (u.state) {
+    case UPDATE_CHECKING: put(req, "Checking&hellip;"); break;
+    case UPDATE_INSTALLING: putf(req, "Installing %s: %d%%", u.latest, u.progress); break;
+    case UPDATE_CURRENT: putf(req, "Up to date (checked %s).", when); break;
+    case UPDATE_AVAILABLE: putf(req, "%s is available (checked %s).", u.latest, when); break;
+    case UPDATE_FAILED:
+        put(req, "Last attempt failed: ");
+        put_esc(req, u.error);
+        put(req, ".");
+        if (newer) {
+            putf(req, " %s is available.", u.latest);
+        }
+        break;
+    default: put(req, "Not checked yet."); break;
+    }
+    put(req, "</p><button name=\"do\" value=\"save\">Save</button>"
+             "<button name=\"do\" value=\"check\" class=\"secondary\">Check now</button>");
+    if (newer && u.state != UPDATE_INSTALLING) {
+        putf(req, "<button name=\"do\" value=\"install\">Install %s now</button>", u.latest);
+    }
+    put(req, "</fieldset></form>");
+}
+
 static void settings_page(httpd_req_t *req, const clock_config_t *c, const char *msg, bool ok)
 {
     page_start(req, NULL);
@@ -312,6 +379,7 @@ static void settings_page(httpd_req_t *req, const clock_config_t *c, const char 
         put(req, "<p>Choose the Wi-Fi network the clock should use. It checks the password before saving.</p>");
     } else {
         faces_form(req);
+        updates_form(req);
     }
     put(req, "<form method=\"post\" action=\"/save\"><fieldset><legend>Wi-Fi</legend><label>Network</label>");
 
@@ -411,9 +479,20 @@ static esp_err_t root_get(httpd_req_t *req)
     }
     clock_config_t c;
     settings_load(&c);
-    char q[16] = "";
-    bool saved = httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK && strcmp(q, "saved=faces") == 0;
-    settings_page(req, &c, saved ? "Faces saved." : NULL, true);
+    char q[24] = "";
+    httpd_req_get_url_query_str(req, q, sizeof(q));
+    if (strcmp(q, "upd=check") == 0) {
+        update_info_t u;
+        update_get(&u);
+        if (u.state == UPDATE_CHECKING || u.state == UPDATE_UNKNOWN) {  // reload until it's done
+            message_page(req, "2;url=/?upd=check", true, "Checking for updates&hellip;");
+            return ESP_OK;
+        }
+    }
+    const char *msg = strcmp(q, "saved=faces") == 0     ? "Faces saved."
+                      : strcmp(q, "saved=updates") == 0 ? "Update settings saved."
+                                                        : NULL;
+    settings_page(req, &c, msg, true);
     return ESP_OK;
 }
 
@@ -632,6 +711,38 @@ static esp_err_t faces_post(httpd_req_t *req)
     return ESP_OK;
 }
 
+static esp_err_t updates_post(httpd_req_t *req)
+{
+    if (!authorized(req)) {
+        return ESP_OK;
+    }
+    char *body = read_body(req);
+    if (!body) {
+        return ESP_FAIL;
+    }
+    char branch[24], automatic[4], action[12];
+    form_get(body, "branch", branch, sizeof(branch));
+    form_get(body, "auto", automatic, sizeof(automatic));
+    form_get(body, "do", action, sizeof(action));
+    free(body);
+    if (update_branch_valid(branch)) {
+        update_configure(branch, automatic[0] != '\0');
+    }
+    if (strcmp(action, "install") == 0) {
+        update_request(true);
+        message_page(req, "90;url=/", true,
+                     "Installing. The clock shows the progress and restarts when it's done, usually within "
+                     "a minute. <a href=\"/\">Back to settings</a>");
+    } else if (strcmp(action, "check") == 0) {
+        update_request(false);
+        vTaskDelay(pdMS_TO_TICKS(300));  // let the check start, so the next page sees it
+        redirect(req, "/?upd=check");
+    } else {
+        redirect(req, "/?saved=updates");
+    }
+    return ESP_OK;
+}
+
 static esp_err_t reset_post(httpd_req_t *req)
 {
     if (!authorized(req)) {
@@ -683,7 +794,7 @@ void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.recv_wait_timeout = 10;
-    cfg.max_uri_handlers = 8;
+    cfg.max_uri_handlers = 10;
     cfg.max_open_sockets = 5;  // leave sockets for DNS, mDNS and the radar's HTTPS client
     cfg.lru_purge_enable = true;  // phones open many connections while probing the portal
     cfg.stack_size = 6144;
@@ -694,6 +805,7 @@ void web_start(void)
         {.uri = "/", .method = HTTP_GET, .handler = root_get},
         {.uri = "/save", .method = HTTP_POST, .handler = save_post},
         {.uri = "/faces", .method = HTTP_POST, .handler = faces_post},
+        {.uri = "/updates", .method = HTTP_POST, .handler = updates_post},
         {.uri = "/result", .method = HTTP_GET, .handler = result_get},
         {.uri = "/reset", .method = HTTP_POST, .handler = reset_post},
         {.uri = "/status", .method = HTTP_GET, .handler = status_get},
