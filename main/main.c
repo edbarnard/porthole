@@ -62,5 +62,6 @@ void app_main(void)
     web_start();
     radar_fetch_start();
     weather_fetch_start(&cfg);
+    update_start();
     ota_confirm_when_healthy();
 }

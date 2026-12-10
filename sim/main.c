@@ -8,6 +8,7 @@
 //   --speed X       run the clock X times faster (e.g. 60 = a minute per second)
 //   --screenshot F  render for a moment, save the screen to F (.ppm) and exit
 //   --setup         show the Wi-Fi setup panel (as on a fresh clock)
+//   --update        show the "Update available" button (tapping it prints a line)
 //   --address IP    show where the settings are, as the device does after connecting
 //
 // Drag left/right with the mouse to switch faces, as you would swipe on the device.
@@ -184,6 +185,11 @@ static void sim_weather(lv_timer_t *t)
     weather_set(&w);
 }
 
+static void sim_update_tapped(void)
+{
+    printf("update: install requested\n");
+}
+
 // The simulator has no backlight: imitate dimming with a black overlay.
 static lv_obj_t *s_dimmer;
 
@@ -242,6 +248,7 @@ int main(int argc, char **argv)
 {
     int face = 0;
     bool setup = false;
+    bool update = false;
     const char *screenshot = NULL;
     const char *address = NULL;
     int sh = -1, sm = 0, ss = 0, dy = 0, dm = 0, dd = 0;
@@ -258,6 +265,8 @@ int main(int argc, char **argv)
             address = argv[++i];
         } else if (!strcmp(argv[i], "--setup")) {
             setup = true;
+        } else if (!strcmp(argv[i], "--update")) {
+            update = true;
         } else if (!strcmp(argv[i], "--start") && i + 1 < argc) {
             if (sscanf(argv[++i], "%d:%d:%d", &sh, &sm, &ss) < 2) {
                 fprintf(stderr, "--start expects HH:MM[:SS]\n");
@@ -269,7 +278,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         } else {
-            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--date YYYY-MM-DD] [--speed X] [--screenshot F.ppm] [--setup] [--address IP]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--date YYYY-MM-DD] [--speed X] [--screenshot F.ppm] [--setup] [--update] [--address IP]\n", argv[0]);
             return 1;
         }
     }
@@ -312,6 +321,9 @@ int main(int argc, char **argv)
     clock_ui_set_hold_cb(8000, on_hold);
     if (setup) {
         show_setup();
+    }
+    if (update) {
+        clock_ui_set_update_badge("Update available: tap", sim_update_tapped);
     }
     if (address) {  // as the device does when it connects
         char text[96];

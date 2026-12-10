@@ -252,6 +252,16 @@ void settings_set_face(int index)
 int settings_get_radar_km(void) { return (int)get_i32("radar_km", CONFIG_CLOCK_RADAR_RANGE_KM); }
 void settings_set_radar_km(int km) { set_i32("radar_km", km); }
 
+void settings_get_update_branch(char *out, size_t len)
+{
+    char v[24];
+    get_str_key("upd_branch", v, sizeof(v));
+    strlcpy(out, v, len);
+}
+void settings_set_update_branch(const char *branch) { set_str_key("upd_branch", branch); }
+bool settings_get_update_auto(void) { return get_i32("upd_auto", 1) != 0; }
+void settings_set_update_auto(bool on) { set_i32("upd_auto", on ? 1 : 0); }
+
 void settings_factory_reset(void)
 {
     // Everything, including the Wi-Fi driver's own copy of the last network.

@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <time.h>
 #include "esp_err.h"
 #include "esp_http_server.h"
 #include "lvgl.h"
@@ -34,6 +35,10 @@ int settings_get_face(void);        // the last one shown
 void settings_set_face(int index);
 int settings_get_radar_km(void);
 void settings_set_radar_km(int km);
+void settings_get_update_branch(char *out, size_t len);  // "" = not chosen (the default branch)
+void settings_set_update_branch(const char *branch);
+bool settings_get_update_auto(void);  // install updates overnight (default on)
+void settings_set_update_auto(bool on);
 void settings_factory_reset(void);  // erases all of NVS; restart afterwards
 
 // display.c: LCD + touch + LVGL task (esp_lvgl_port). Returns the display.
@@ -80,3 +85,33 @@ int http_get_psram(const char *url, const char *user_agent, char **out);
 
 // weather_fetch.c: fetches the Open-Meteo forecast while the weather face is shown.
 void weather_fetch_start(const clock_config_t *cfg);
+
+// update.c: pulls firmware from the GitHub releases of CONFIG_CLOCK_UPDATE_REPO. Checks
+// every few hours, installs overnight if allowed, or when asked (tap on the clock, or
+// the settings page).
+typedef enum {
+    UPDATE_OFF,         // this build has no update source
+    UPDATE_UNKNOWN,     // not checked yet
+    UPDATE_CHECKING,
+    UPDATE_CURRENT,     // running what the branch has
+    UPDATE_AVAILABLE,
+    UPDATE_INSTALLING,
+    UPDATE_FAILED,      // last check or install failed; see error
+} update_state_t;
+
+typedef struct {
+    update_state_t state;
+    char branch[24];
+    bool automatic;
+    char latest[32];  // version the branch has, once checked
+    time_t checked;   // last successful check; 0 = never
+    int progress;     // percent, while installing
+    char error[64];
+} update_info_t;
+
+void update_start(void);
+void update_get(update_info_t *out);
+bool update_branch_valid(const char *branch);
+const char *update_branch_name(int i);  // i-th branch a clock can follow, or NULL past the end
+void update_configure(const char *branch, bool automatic);  // saves; checks again if the branch changed
+void update_request(bool install);  // check now; with install, also install what's there

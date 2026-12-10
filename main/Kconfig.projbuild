@@ -32,4 +32,20 @@ menu "Clock"
         range 1 100
         default 80
 
+    config CLOCK_UPDATE_REPO
+        string "GitHub repository for updates (owner/name)"
+        default ""
+        help
+            Where the clock looks for new firmware: the releases "channel-<branch>" of this
+            public repository, as published by .github/workflows/firmware.yml. The GitHub
+            build fills this in. Empty (local builds): no automatic updates; push them with
+            tools/ota.sh instead.
+
+    config CLOCK_UPDATE_BRANCHES
+        string "Branches a clock can follow (comma-separated)"
+        default "main,beta"
+        help
+            Offered on the settings page; the first is the default. The workflow must
+            publish each of them.
+
 endmenu

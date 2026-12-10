@@ -130,15 +130,28 @@ int http_get_psram(const char *url, const char *user_agent, char **out)
         .timeout_ms = 8000,
         .user_agent = user_agent,
         .buffer_size = 4096,
+        .buffer_size_tx = 2048,  // GitHub's download redirects go to very long URLs
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (!c) {
         return -1;
     }
     int status = -1;
-    if (esp_http_client_open(c, 0) == ESP_OK) {
+    for (int hop = 0; hop < 5; hop++) {
+        if (esp_http_client_open(c, 0) != ESP_OK) {
+            status = -1;
+            break;
+        }
         esp_http_client_fetch_headers(c);
         status = esp_http_client_get_status_code(c);
+        if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+            // Follow it (as esp_https_ota does): drop this body, then open the new URL.
+            esp_http_client_flush_response(c, NULL);
+            if (esp_http_client_set_redirection(c) != ESP_OK) {
+                break;
+            }
+            continue;
+        }
         size_t cap = 64 * 1024, len = 0;
         char *buf = psram_malloc(cap);
         while (buf) {
@@ -163,6 +176,7 @@ int http_get_psram(const char *url, const char *user_agent, char **out)
             buf[len] = '\0';
             *out = buf;
         }
+        break;
     }
     esp_http_client_cleanup(c);
     return status;
