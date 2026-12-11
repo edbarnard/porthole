@@ -41,6 +41,7 @@ static volatile uint8_t s_last_reason;
 static char s_ap_ssid[33];
 static char s_ip[16];
 static char s_hostname[33];
+static bool s_wifi_started;  // esp_wifi_start() has run (the driver's mode says nothing about that)
 static net_scan_t s_scan;
 
 #define ADDRESS_TOAST_MS 10000
@@ -175,6 +176,7 @@ void net_start(clock_config_t *cfg)
     // Always on USB power: no modem sleep, for snappy HTTP responses.
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_ERROR_CHECK(esp_wifi_start());
+    s_wifi_started = true;
 }
 
 bool net_wait_connected(int timeout_ms)
@@ -235,11 +237,12 @@ void net_enter_setup(bool timeout)
     s_setup = true;  // stops automatic reconnects
 
     // Scan first, as a station: once our own network is up, scanning would make it hop channels.
-    wifi_mode_t mode = WIFI_MODE_NULL;
-    esp_wifi_get_mode(&mode);
-    if (mode == WIFI_MODE_NULL) {
+    // On a new clock nothing has started the radio yet. (Its mode can't tell: an initialised
+    // but stopped driver already reports station mode, and then nothing was ever broadcast.)
+    if (!s_wifi_started) {
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
         ESP_ERROR_CHECK(esp_wifi_start());
+        s_wifi_started = true;
     } else {
         esp_wifi_disconnect();
     }
