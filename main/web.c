@@ -767,30 +767,58 @@ static esp_err_t updates_post(httpd_req_t *req)
     return ESP_OK;
 }
 
-static esp_err_t forget_post(httpd_req_t *req)
+// Forget Wi-Fi and factory reset: the POST only schedules the action and sends the browser
+// to /done, which just shows a message. So reloading that page (or a tab reopened later)
+// never repeats the action. The action waits a moment: forgetting drops the connection at
+// once, and the browser still has to fetch /done.
+typedef enum { ACTION_FORGET, ACTION_RESET } action_t;
+
+static void action_task(void *arg)
+{
+    vTaskDelay(pdMS_TO_TICKS(1500));
+    if ((action_t)(uintptr_t)arg == ACTION_FORGET) {
+        net_forget_wifi();
+        ESP_LOGI(TAG, "Wi-Fi forgotten; restarting into setup");
+    } else {
+        settings_factory_reset();
+        ESP_LOGI(TAG, "Factory reset; restarting into setup");
+    }
+    vTaskDelay(pdMS_TO_TICKS(200));
+    esp_restart();
+}
+
+static esp_err_t action_post(httpd_req_t *req, action_t action, const char *done)
 {
     if (!authorized(req)) {
         return ESP_OK;
     }
-    message_page(req, NULL, true,
-                 "Wi-Fi forgotten. The clock restarts with the setup screen; whoever joins its "
-                 "Porthole-Setup network can then pick theirs. All other settings are kept.");
-    vTaskDelay(pdMS_TO_TICKS(300));
-    net_forget_wifi();
-    ESP_LOGI(TAG, "Wi-Fi forgotten; restarting into setup");
-    restart_later(500);
+    xTaskCreate(action_task, "action", 4096, (void *)(uintptr_t)action, 5, NULL);
+    httpd_resp_set_status(req, "303 See Other");
+    httpd_resp_set_hdr(req, "Location", done);
+    return httpd_resp_sendstr(req, "");
+}
+
+static esp_err_t forget_post(httpd_req_t *req) { return action_post(req, ACTION_FORGET, "/done?forget"); }
+static esp_err_t reset_post(httpd_req_t *req) { return action_post(req, ACTION_RESET, "/done?reset"); }
+
+// A plain page load of /forget or /reset (an old tab, a reload): no action, back to settings.
+static esp_err_t action_get(httpd_req_t *req)
+{
+    redirect(req, "/");
     return ESP_OK;
 }
 
-static esp_err_t reset_post(httpd_req_t *req)
+static esp_err_t done_get(httpd_req_t *req)
 {
-    if (!authorized(req)) {
-        return ESP_OK;
+    char q[16] = "";
+    httpd_req_get_url_query_str(req, q, sizeof(q));
+    if (strcmp(q, "reset") == 0) {
+        message_page(req, NULL, true, "Erased. The clock restarts in setup mode.");
+    } else {
+        message_page(req, NULL, true,
+                     "Wi-Fi forgotten. The clock restarts with the setup screen; whoever joins its "
+                     "Porthole-Setup network can then pick theirs. All other settings are kept.");
     }
-    message_page(req, NULL, true, "Erased. The clock restarts in setup mode.");
-    vTaskDelay(pdMS_TO_TICKS(300));
-    settings_factory_reset();
-    restart_later(500);
     return ESP_OK;
 }
 
@@ -833,7 +861,7 @@ void web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.recv_wait_timeout = 10;
-    cfg.max_uri_handlers = 10;
+    cfg.max_uri_handlers = 16;
     cfg.max_open_sockets = 5;  // leave sockets for DNS, mDNS and the radar's HTTPS client
     cfg.lru_purge_enable = true;  // phones open many connections while probing the portal
     cfg.stack_size = 6144;
@@ -848,6 +876,9 @@ void web_start(void)
         {.uri = "/result", .method = HTTP_GET, .handler = result_get},
         {.uri = "/reset", .method = HTTP_POST, .handler = reset_post},
         {.uri = "/forget", .method = HTTP_POST, .handler = forget_post},
+        {.uri = "/reset", .method = HTTP_GET, .handler = action_get},
+        {.uri = "/forget", .method = HTTP_GET, .handler = action_get},
+        {.uri = "/done", .method = HTTP_GET, .handler = done_get},
         {.uri = "/status", .method = HTTP_GET, .handler = status_get},
         {.uri = "/ota", .method = HTTP_POST, .handler = ota_post_handler},
     };
