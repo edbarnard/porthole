@@ -141,6 +141,13 @@ void net_start(clock_config_t *cfg)
 
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));
+    // Always on USB power: no modem sleep, in every mode. Snappy HTTP responses, and in
+    // setup mode phones that join from the QR code stay (with sleep on, iPhones dropped
+    // the setup network within a second of their connectivity check).
+    esp_err_t ps = esp_wifi_set_ps(WIFI_PS_NONE);
+    if (ps != ESP_OK) {
+        ESP_LOGW(TAG, "Couldn't turn off Wi-Fi power saving: %s", esp_err_to_name(ps));
+    }
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
 
@@ -173,8 +180,6 @@ void net_start(clock_config_t *cfg)
     strlcpy((char *)sta.sta.password, cfg->pass, sizeof(sta.sta.password));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
-    // Always on USB power: no modem sleep, for snappy HTTP responses.
-    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_ERROR_CHECK(esp_wifi_start());
     s_wifi_started = true;
 }
