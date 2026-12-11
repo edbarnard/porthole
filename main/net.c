@@ -41,7 +41,9 @@ static volatile uint8_t s_last_reason;
 static char s_ap_ssid[33];
 static char s_ip[16];
 static char s_hostname[33];
-static bool s_wifi_started;  // esp_wifi_start() has run (the driver's mode says nothing about that)
+static bool s_wifi_started;
+static volatile bool s_joined_home;  // setup: the chosen network worked (its own panel shows now)
+static int s_ap_clients;              // phones on the setup network  // esp_wifi_start() has run (the driver's mode says nothing about that)
 static net_scan_t s_scan;
 
 #define ADDRESS_TOAST_MS 10000
@@ -105,8 +107,40 @@ static void show_address(void)
     lvgl_port_unlock();
 }
 
+// The setup screen: how to join, or, once a phone has joined, what to do if its setup page
+// doesn't open by itself (iPhones that joined from the QR code often wait until the
+// network is tapped in Settings).
+static void show_setup_panel(bool phone_joined)
+{
+    char qr[64], text[160];
+    if (phone_joined) {
+        snprintf(text, sizeof(text),
+                 "Phone connected\n\nIf the setup page\ndoesn't open, tap\n%s\nin Wi-Fi settings,\nor open " SETUP_IP,
+                 s_ap_ssid);
+    } else {
+        snprintf(qr, sizeof(qr), "WIFI:T:nopass;S:%s;;", s_ap_ssid);
+        snprintf(text, sizeof(text), "Scan to join Wi-Fi\n%s\nthen open " SETUP_IP, s_ap_ssid);
+    }
+    if (!lvgl_port_lock(1000)) {
+        return;
+    }
+    clock_ui_show_panel("Porthole setup", phone_joined ? NULL : qr, text);
+    lvgl_port_unlock();
+}
+
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
+    if (base == WIFI_EVENT && (id == WIFI_EVENT_AP_STACONNECTED || id == WIFI_EVENT_AP_STADISCONNECTED)) {
+        int before = s_ap_clients;
+        s_ap_clients += id == WIFI_EVENT_AP_STACONNECTED ? 1 : -1;
+        if (s_ap_clients < 0) {
+            s_ap_clients = 0;
+        }
+        if (s_setup && !s_joined_home && (before == 0) != (s_ap_clients == 0)) {
+            show_setup_panel(s_ap_clients > 0);
+        }
+        return;
+    }
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         if (!s_setup) {
             esp_wifi_connect();
@@ -274,12 +308,7 @@ void net_enter_setup(bool timeout)
     dns_server_start(SETUP_IP);
     ESP_LOGI(TAG, "Setup network \"%s\" up; page at http://%s/", s_ap_ssid, SETUP_IP);
 
-    char qr[64], text[96];
-    snprintf(qr, sizeof(qr), "WIFI:T:nopass;S:%s;;", s_ap_ssid);
-    snprintf(text, sizeof(text), "Scan to join Wi-Fi\n%s\nthen open " SETUP_IP, s_ap_ssid);
-    lvgl_port_lock(0);
-    clock_ui_show_panel("Porthole setup", qr, text);
-    lvgl_port_unlock();
+    show_setup_panel(false);
 
     if (timeout) {
         const esp_timer_create_args_t args = {.callback = setup_timeout, .name = "setup_timeout"};
@@ -320,6 +349,7 @@ esp_err_t net_try_station(const char *ssid, const char *pass, int timeout_ms, ch
         EventBits_t bits = xEventGroupWaitBits(s_events, CONNECTED_BIT | FAILED_BIT, pdFALSE, pdFALSE,
                                                pdMS_TO_TICKS(left > 0 ? left : 1));
         if (bits & CONNECTED_BIT) {
+            s_joined_home = true;  // the caller shows "Connected"; phones leaving mustn't replace it
             return ESP_OK;
         }
         uint8_t r = s_last_reason;

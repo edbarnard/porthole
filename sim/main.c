@@ -8,6 +8,7 @@
 //   --speed X       run the clock X times faster (e.g. 60 = a minute per second)
 //   --screenshot F  render for a moment, save the screen to F (.ppm) and exit
 //   --setup         show the Wi-Fi setup panel (as on a fresh clock)
+//   --setup-joined  the setup panel once a phone has joined
 //   --update        show the "Update available" button (tapping it prints a line)
 //   --address IP    show where the settings are, as the device does after connecting
 //
@@ -238,6 +239,14 @@ static void show_setup(void)
                         "Scan to join Wi-Fi\nPorthole-Setup-SIM0\nthen open 192.168.4.1");
 }
 
+static void show_setup_joined(void)  // as the device shows it once a phone has joined
+{
+    s_panel_shown = true;
+    clock_ui_show_panel("Porthole setup", NULL,
+                        "Phone connected\n\nIf the setup page\ndoesn't open, tap\nPorthole-Setup-SIM0\n"
+                        "in Wi-Fi settings,\nor open 192.168.4.1");
+}
+
 static void on_hold(void)
 {
     show_setup();
@@ -248,6 +257,7 @@ int main(int argc, char **argv)
 {
     int face = 0;
     bool setup = false;
+    bool setup_joined = false;
     bool update = false;
     const char *screenshot = NULL;
     const char *address = NULL;
@@ -265,6 +275,8 @@ int main(int argc, char **argv)
             address = argv[++i];
         } else if (!strcmp(argv[i], "--setup")) {
             setup = true;
+        } else if (!strcmp(argv[i], "--setup-joined")) {
+            setup_joined = true;
         } else if (!strcmp(argv[i], "--update")) {
             update = true;
         } else if (!strcmp(argv[i], "--start") && i + 1 < argc) {
@@ -278,7 +290,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         } else {
-            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--date YYYY-MM-DD] [--speed X] [--screenshot F.ppm] [--setup] [--update] [--address IP]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--date YYYY-MM-DD] [--speed X] [--screenshot F.ppm] [--setup] [--setup-joined] [--update] [--address IP]\n", argv[0]);
             return 1;
         }
     }
@@ -321,6 +333,9 @@ int main(int argc, char **argv)
     clock_ui_set_hold_cb(8000, on_hold);
     if (setup) {
         show_setup();
+    }
+    if (setup_joined) {
+        show_setup_joined();
     }
     if (update) {
         clock_ui_set_update_badge("Update available: tap", sim_update_tapped);

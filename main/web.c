@@ -847,6 +847,17 @@ static esp_err_t status_get(httpd_req_t *req)
 // Unknown URLs: in setup mode, send phones' connectivity checks to the setup page.
 static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t code)
 {
+    if (net_in_setup() && (strcmp(req->uri, "/hotspot-detect.html") == 0 ||
+                           strncmp(req->uri, "/library/test/success.html", 26) == 0)) {
+        // Apple's connectivity check: anything but its "Success" page means a sign-in page.
+        // Answered with a small page that leads to setup rather than a redirect, to see whether
+        // iPhones that joined from the QR code then open it by themselves.
+        httpd_resp_set_type(req, "text/html");
+        httpd_resp_sendstr(req, "<!DOCTYPE html><html><head><title>Porthole setup</title>"
+                                "<meta http-equiv=\"refresh\" content=\"0;url=http://192.168.4.1/\"></head>"
+                                "<body><a href=\"http://192.168.4.1/\">Porthole setup</a></body></html>");
+        return ESP_OK;
+    }
     if (net_in_setup()) {
         httpd_resp_set_status(req, "302 Found");
         httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
