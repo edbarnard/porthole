@@ -169,11 +169,27 @@ void clock_ui_show_panel(const char *title, const char *qr, const char *text)
     lv_obj_add_flag(s_panel, LV_OBJ_FLAG_CLICKABLE);  // swallow touches meant for the face
     lv_obj_remove_flag(s_panel, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *t = lv_label_create(s_panel);
+    // Without a QR code, title and text form one column centred on the screen, so any
+    // amount of text fits; with one, they sit above and below it.
+    lv_obj_t *col = s_panel;
+    if (!qr) {
+        col = lv_obj_create(s_panel);
+        lv_obj_remove_style_all(col);
+        lv_obj_set_size(col, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(col, 18, 0);
+        lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_center(col);
+    }
+
+    lv_obj_t *t = lv_label_create(col);
     lv_label_set_text(t, title ? title : "");
     lv_obj_set_style_text_font(t, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(t, lv_color_white(), 0);
-    lv_obj_align(t, LV_ALIGN_CENTER, 0, qr ? -165 : -70);
+    if (qr) {
+        lv_obj_align(t, LV_ALIGN_CENTER, 0, -165);
+    }
 
     if (qr) {
         // Dark modules on white with a quiet zone, as phone cameras expect.
@@ -187,7 +203,7 @@ void clock_ui_show_panel(const char *title, const char *qr, const char *text)
         lv_obj_align(code, LV_ALIGN_CENTER, 0, -30);
     }
 
-    lv_obj_t *body = lv_label_create(s_panel);
+    lv_obj_t *body = lv_label_create(col);
     lv_label_set_text(body, text ? text : "");
     lv_obj_set_style_text_font(body, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(body, lv_color_hex(0xB8C4CC), 0);
@@ -195,8 +211,6 @@ void clock_ui_show_panel(const char *title, const char *qr, const char *text)
     lv_obj_set_style_text_line_space(body, 4, 0);
     if (qr) {
         lv_obj_align(body, LV_ALIGN_TOP_MID, 0, 240 + 92);
-    } else {
-        lv_obj_align(body, LV_ALIGN_CENTER, 0, 20);
     }
 }
 
