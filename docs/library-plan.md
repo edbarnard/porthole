@@ -15,7 +15,8 @@ Scope:
 **Habitaculum**, Latin for "a little dwelling", is the root of *binnacle*: the stand on a ship that houses the compass and instruments. The library is a home for an app, with Wi-Fi, settings and updates already in place. Its Italian descendant *abitacolo* means a vehicle's cockpit.
 
 - **Repo:** `habitaculum` (github.com/edbarnard/habitaculum, not yet created).
-- **Licence:** BSD-3-Clause, "Copyright (c) 2026, Edward Barnard", as for Porthole.
+- **Licence:** BSD-3-Clause, "Copyright (c) 2026, Edward S. Barnard" (same as Porthole), following the same pattern as MolecularFoundry/mfid.
+- **Commit email:** the work address (repo-local `user.email`); Porthole stays on the personal address.
 - **Code prefix:** `hab_` for functions, types, events and Kconfig options (`hab_wifi_setup_enter()`, `hab_board_info_t`, `CONFIG_HAB_*`).
 - **Component names:** `hab_<name>`, e.g. `hab_wifi_setup`, `hab_updates`.
 - **Porthole** keeps its name and repo. It is the clock project and the library's first user.
