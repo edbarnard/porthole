@@ -1,0 +1,7 @@
+menu "Habitaculum: time"
+
+    config HAB_SNTP_SERVER
+        string "NTP server"
+        default "pool.ntp.org"
+
+endmenu

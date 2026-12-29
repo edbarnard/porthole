@@ -2,6 +2,7 @@ menu "Porthole"
 
     # Wi-Fi, radar location and the admin password are not build settings: they are
     # entered on the clock's setup page and stored in NVS (see main/settings.c).
+    # Time zone, NTP server and the update source are Habitaculum settings (components/hab_*).
 
     config CLOCK_HOSTNAME
         string "Default network name"
@@ -10,16 +11,6 @@ menu "Porthole"
             DHCP and mDNS name (the clock answers at <name>.local) until one is set on the
             settings page. Empty: "porthole-XXXX", with XXXX as in the setup network's name,
             so clocks don't clash.
-
-    config CLOCK_TIMEZONE
-        string "Default time zone (POSIX TZ string)"
-        default "PST8PDT,M3.2.0,M11.1.0"
-        help
-            Used until a time zone is chosen on the settings page.
-
-    config CLOCK_SNTP_SERVER
-        string "NTP server"
-        default "pool.ntp.org"
 
     config CLOCK_RADAR_RANGE_KM
         int "Radar default range (km)"
@@ -33,21 +24,5 @@ menu "Porthole"
         int "Backlight brightness (%)"
         range 1 100
         default 80
-
-    config CLOCK_UPDATE_REPO
-        string "GitHub repository for updates (owner/name)"
-        default ""
-        help
-            Where the clock looks for new firmware: the releases "channel-<branch>" of this
-            public repository, as published by .github/workflows/firmware.yml. The GitHub
-            build fills this in. Empty (local builds): no automatic updates; push them with
-            tools/ota.sh instead.
-
-    config CLOCK_UPDATE_BRANCHES
-        string "Branches a clock can follow (comma-separated)"
-        default "main,beta"
-        help
-            Offered on the settings page; the first is the default. The workflow must
-            publish each of them.
 
 endmenu

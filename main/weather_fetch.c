@@ -2,6 +2,8 @@
 // a few requests a day). Fetches only while the weather face is on screen, at most every
 // 15 minutes; a failed attempt is retried after a minute.
 #include "app.h"
+#include "hab_net_fetch.h"
+#include "hab_wifi.h"
 #include "weather.h"
 
 #include <math.h>
@@ -107,7 +109,7 @@ static bool fetch_once(void)
              "&timezone=auto&timeformat=unixtime&forecast_days=%d&forecast_hours=%d",
              s_lat, s_lon, WEATHER_DAYS, WEATHER_HOURS);
     char *body;
-    int status = http_get_psram(url, "porthole-weather", &body);
+    int status = hab_http_get(url, "porthole-weather", &body);
     if (status != 200) {
         char msg[24];
         snprintf(msg, sizeof(msg), status < 0 ? "No connection" : "HTTP %d", status);
@@ -141,7 +143,7 @@ static void weather_task(void *arg)
             continue;
         }
         tried = true;
-        if (!net_wait_connected(0)) {
+        if (!hab_wifi_wait_connected(0)) {
             show_status("No Wi-Fi");
             next = xTaskGetTickCount() + pdMS_TO_TICKS(5000);
             continue;

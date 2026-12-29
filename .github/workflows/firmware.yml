@@ -3,9 +3,9 @@
 #   porthole.bin       the firmware (what clocks download to update)
 #   porthole-full.bin  bootloader + partition table + firmware, for a new board (tools/flash.sh)
 #   manifest.json  {"version": "0.10.0-main+1a2b3c4", "commit": ..., "size": ..., "sha256": ...}
-# Clocks following that branch (main/update.c) read the manifest and install the build
+# Clocks following that branch (components/hab_updates) read the manifest and install the build
 # when its version differs from theirs. Keep the branch list in step with
-# CONFIG_CLOCK_UPDATE_BRANCHES (main/Kconfig.projbuild).
+# CONFIG_HAB_UPDATE_BRANCHES (components/hab_updates/Kconfig).
 name: Firmware
 
 on:
@@ -26,6 +26,16 @@ jobs:
     container: espressif/idf:v5.5.6  # same ESP-IDF as local builds; keep the cache key below in step
     steps:
       - uses: actions/checkout@v4
+
+      # The Habitaculum components (components/hab_*) are a library: they must not use
+      # Porthole's code (main/, clock_ui, board) or LVGL.
+      - name: Check library boundary
+        shell: bash
+        run: |
+          if grep -rnE '#include *"(app|clock_ui|board|radar|weather|lvgl|esp_lvgl_port)\.h"' components/hab_*; then
+            echo "::error::A Habitaculum component includes Porthole or LVGL code"
+            exit 1
+          fi
 
       # Compiled objects from earlier runs (ccache), so a push recompiles only what changed.
       # Keys can't be overwritten, so each run saves a new one; restore-keys picks the newest
@@ -49,7 +59,7 @@ jobs:
           ccache --zero-stats >/dev/null
           # Version "<CMakeLists version>-<branch>+<commit>", and where to look for updates.
           export CLOCK_BUILD_TAG="${GITHUB_REF_NAME}+${GITHUB_SHA::7}"
-          printf 'CONFIG_CLOCK_UPDATE_REPO="%s"\n' "$GITHUB_REPOSITORY" > sdkconfig.defaults.local
+          printf 'CONFIG_HAB_UPDATE_REPO="%s"\n' "$GITHUB_REPOSITORY" > sdkconfig.defaults.local
           idf.py build
           ccache --show-stats
 

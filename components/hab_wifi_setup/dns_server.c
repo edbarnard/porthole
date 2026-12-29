@@ -1,7 +1,7 @@
-// Tiny DNS server for setup mode: answers every A query with the clock's own address.
-// Phones check for internet access by fetching a known URL; landing on the clock's web
+// Tiny DNS server for setup mode: answers every A query with the device's own address.
+// Phones check for internet access by fetching a known URL; landing on the device's web
 // server instead makes them pop up the setup page (a captive portal).
-#include "app.h"
+#include "dns_server.h"
 
 #include <string.h>
 #include "esp_log.h"
@@ -10,7 +10,7 @@
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 
-static const char *TAG = "dns";
+static const char *TAG = "hab_dns";
 
 #define DNS_PORT 53
 #define MAX_PACKET 512
@@ -78,7 +78,7 @@ static void dns_task(void *arg)
     }
 }
 
-void dns_server_start(const char *ip)
+void hab_dns_server_start(const char *ip)
 {
     static bool started;
     if (started) {

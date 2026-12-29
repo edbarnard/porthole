@@ -21,7 +21,11 @@ These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has ea
 ## Layout
 
 ```
-main/                 firmware app: boot, LVGL glue, Wi-Fi/setup/web page, mDNS, time, OTA, settings
+main/                 firmware app: boot, LVGL glue, the clock's settings and its parts of the
+                      web page, showing setup and updates on screen (screens.c)
+components/hab_*/     Habitaculum, the reusable library (see docs/library-plan.md): Wi-Fi and
+                      setup network, settings storage, web page, updates, time, downloads.
+                      No Porthole or LVGL code; CI checks this.
 components/board/     board hardware: I2C, IO expander, ST7701S panel, touch, RTC, backlight
 components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simulator
   src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer
@@ -161,7 +165,7 @@ clocks.
 Local builds have no repository built in and only update by push. A local build pushed to a
 clock that follows a branch stays until you install the branch's build yourself: automatic
 updates skip versions without a `+commit`. To add a branch, list it in the workflow and in
-`CONFIG_CLOCK_UPDATE_BRANCHES`.
+`CONFIG_HAB_UPDATE_BRANCHES`.
 
 ## Simulator
 

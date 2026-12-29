@@ -1,22 +1,13 @@
-// Wi-Fi: station mode with automatic reconnect when a network is saved, otherwise
-// setup mode. Plus mDNS (<hostname>.local).
-//
-// Setup mode: the clock opens its own open network "Porthole-Setup-XXXX" (AP + station,
-// so it can still scan and test credentials), answers every DNS name with its own
-// address so phones pop up the setup page (captive portal), and shows how to join on
-// screen. It starts on a fresh clock, or on request (holding the screen); a requested
-// setup gives up after SETUP_TIMEOUT_MIN by restarting. It never starts by itself
-// because the saved network is unreachable: a router outage mustn't leave an open
-// network up.
-#include "app.h"
-#include "clock_ui.h"
+// Habitaculum: Wi-Fi station, setup mode and mDNS. See hab_wifi.h.
+#include "hab_wifi.h"
+#include "hab_settings.h"
+#include "dns_server.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "esp_event.h"
 #include "esp_log.h"
-#include "esp_lvgl_port.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_system.h"
@@ -27,41 +18,55 @@
 #include "freertos/task.h"
 #include "mdns.h"
 
-static const char *TAG = "net";
+static const char *TAG = "hab_wifi";
+
+ESP_EVENT_DEFINE_BASE(HAB_WIFI_EVENT);
 
 #define CONNECTED_BIT BIT0
 #define FAILED_BIT BIT1  // a connection attempt ended (see s_last_reason)
 #define SETUP_TIMEOUT_MIN 15
-#define SETUP_IP "192.168.4.1"
 
 static EventGroupHandle_t s_events;
 static esp_netif_t *s_sta, *s_ap;
 static volatile bool s_setup;
 static volatile uint8_t s_last_reason;
+static char s_product[24] = "Device";
+static char s_default_name[33];
 static char s_ap_ssid[33];
 static char s_ip[16];
 static char s_hostname[33];
-static bool s_wifi_started;
-static volatile bool s_joined_home;  // setup: the chosen network worked (its own panel shows now)
-static int s_ap_clients;              // phones on the setup network  // esp_wifi_start() has run (the driver's mode says nothing about that)
-static net_scan_t s_scan;
+static bool s_wifi_started;           // esp_wifi_start() has run (the driver's mode says nothing about that)
+static volatile bool s_joined_home;   // setup: the chosen network worked
+static int s_ap_clients;              // phones on the setup network
+static hab_wifi_scan_t s_scan;
 
-#define ADDRESS_TOAST_MS 10000
+const char *hab_wifi_product(void) { return s_product; }
+const char *hab_wifi_hostname(void) { return s_hostname; }
+const char *hab_wifi_setup_ssid(void) { return s_ap_ssid; }
+bool hab_wifi_in_setup(void) { return s_setup; }
+const char *hab_wifi_ip(void) { return s_ip; }
+const hab_wifi_scan_t *hab_wifi_scan_results(void) { return &s_scan; }
 
-void net_name_for(const char *name, char *out, size_t len)
+void hab_wifi_name_for(const char *name, char *out, size_t len)
 {
     if (name && name[0]) {
         strlcpy(out, name, len);
-    } else if (CONFIG_CLOCK_HOSTNAME[0]) {
-        strlcpy(out, CONFIG_CLOCK_HOSTNAME, len);
+    } else if (s_default_name[0]) {
+        strlcpy(out, s_default_name, len);
     } else {
         uint8_t mac[6];
-        esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);  // the same digits as "Porthole-Setup-XXXX"
-        snprintf(out, len, "porthole-%02x%02x", mac[4], mac[5]);
+        esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);  // the same digits as the setup network's name
+        char prefix[24];
+        size_t i = 0;
+        for (; s_product[i] && i < sizeof(prefix) - 1; i++) {
+            prefix[i] = (char)tolower((unsigned char)s_product[i]);
+        }
+        prefix[i] = '\0';
+        snprintf(out, len, "%s-%02x%02x", prefix, mac[4], mac[5]);
     }
 }
 
-bool net_name_valid(const char *name)
+bool hab_wifi_name_valid(const char *name)
 {
     size_t n = strlen(name);
     if (n < 1 || n > 32 || name[0] == '-' || name[n - 1] == '-') {
@@ -76,56 +81,26 @@ bool net_name_valid(const char *name)
     return true;
 }
 
-const char *net_hostname(void)
+void hab_wifi_forget(void)
 {
-    return s_hostname;
-}
-
-void net_forget_wifi(void)
-{
-    settings_forget_wifi();
-    // Also the copy firmware before 0.6 left in the Wi-Fi driver's storage: net_start()
-    // would otherwise adopt it again on the next start.
+    hab_settings_forget_wifi();
+    // Also any copy left in the Wi-Fi driver's own storage (firmware that saved the network
+    // there): hab_wifi_start() would otherwise adopt it again on the next start.
     esp_wifi_restore();
 }
 
-// Put the address on screen (<name>.local doesn't resolve on every network): for a few
-// seconds after the first connection or a new address, and in the hold-for-setup hint.
-static void show_address(void)
+static void post(int32_t id, const void *data, size_t size)
 {
-    static char shown[16];
-    char url[96];
-    snprintf(url, sizeof(url), "Access settings at:\nhttp://%s.local\nhttp://%s", s_hostname, s_ip);
-    if (!lvgl_port_lock(1000)) {
-        return;  // don't hold up the event loop if the UI is busy
-    }
-    clock_ui_set_address(url);
-    if (!s_setup && strcmp(shown, s_ip) != 0) {  // setup shows its own "Connected" panel
-        strlcpy(shown, s_ip, sizeof(shown));
-        clock_ui_show_toast(url, ADDRESS_TOAST_MS);
-    }
-    lvgl_port_unlock();
+    // From the event task itself (the handler below) waiting would block the loop.
+    esp_event_post(HAB_WIFI_EVENT, id, data, size, 0);
 }
 
-// The setup screen: how to join, or, once a phone has joined, what to do if its setup page
-// doesn't open by itself (iPhones that joined from the QR code often wait until the
-// network is tapped in Settings).
-static void show_setup_panel(bool phone_joined)
+static void post_setup(int32_t id)
 {
-    char qr[64], text[160];
-    if (phone_joined) {
-        snprintf(text, sizeof(text),
-                 "Phone connected\n\nIf the setup page\ndoesn't open, tap\n%s\nin Wi-Fi settings,\nor open " SETUP_IP,
-                 s_ap_ssid);
-    } else {
-        snprintf(qr, sizeof(qr), "WIFI:T:nopass;S:%s;;", s_ap_ssid);
-        snprintf(text, sizeof(text), "Scan to join Wi-Fi\n%s\nthen open " SETUP_IP, s_ap_ssid);
-    }
-    if (!lvgl_port_lock(1000)) {
-        return;
-    }
-    clock_ui_show_panel("Porthole setup", phone_joined ? NULL : qr, text);
-    lvgl_port_unlock();
+    hab_wifi_setup_info_t info = {0};
+    strlcpy(info.ssid, s_ap_ssid, sizeof(info.ssid));
+    snprintf(info.qr, sizeof(info.qr), "WIFI:T:nopass;S:%s;;", s_ap_ssid);
+    post(id, &info, sizeof(info));
 }
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -137,7 +112,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             s_ap_clients = 0;
         }
         if (s_setup && !s_joined_home && (before == 0) != (s_ap_clients == 0)) {
-            show_setup_panel(s_ap_clients > 0);
+            post_setup(s_ap_clients > 0 ? HAB_WIFI_EVENT_SETUP_PHONE_JOINED : HAB_WIFI_EVENT_SETUP_PHONE_LEFT);
         }
         return;
     }
@@ -150,7 +125,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         s_last_reason = ev->reason;
         xEventGroupClearBits(s_events, CONNECTED_BIT);
         xEventGroupSetBits(s_events, FAILED_BIT);
-        if (!s_setup) {  // in setup mode, only net_try_station() connects
+        if (!s_setup) {  // in setup mode, only hab_wifi_try_station() connects
             ESP_LOGW(TAG, "Disconnected (reason %d); retrying", ev->reason);
             esp_wifi_connect();
         }
@@ -159,25 +134,40 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         snprintf(s_ip, sizeof(s_ip), IPSTR, IP2STR(&ev->ip_info.ip));
         ESP_LOGI(TAG, "Connected, IP %s (http://%s.local/)", s_ip, s_hostname);
         xEventGroupSetBits(s_events, CONNECTED_BIT);
-        show_address();
+        hab_wifi_conn_info_t info = {0};
+        strlcpy(info.ip, s_ip, sizeof(info.ip));
+        strlcpy(info.hostname, s_hostname, sizeof(info.hostname));
+        post(HAB_WIFI_EVENT_GOT_IP, &info, sizeof(info));
     }
 }
 
-void net_start(clock_config_t *cfg)
+void hab_wifi_start(const hab_wifi_config_t *cfg)
 {
+    if (cfg && cfg->product && cfg->product[0]) {
+        strlcpy(s_product, cfg->product, sizeof(s_product));
+    }
+    if (cfg && cfg->default_hostname) {
+        strlcpy(s_default_name, cfg->default_hostname, sizeof(s_default_name));
+    }
     s_events = xEventGroupCreate();
     ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    esp_err_t err = esp_event_loop_create_default();
+    if (err != ESP_ERR_INVALID_STATE) {  // already created (e.g. by the app) is fine
+        ESP_ERROR_CHECK(err);
+    }
 
-    net_name_for(cfg->name, s_hostname, sizeof(s_hostname));
+    char ssid[HAB_SSID_LEN], pass[HAB_PASS_LEN], name[HAB_NAME_LEN];
+    hab_settings_get_wifi(ssid, pass);
+    hab_settings_get_name(name);
+    hab_wifi_name_for(name, s_hostname, sizeof(s_hostname));
     s_sta = esp_netif_create_default_wifi_sta();
     esp_netif_set_hostname(s_sta, s_hostname);
 
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));
-    // Always on USB power: no modem sleep, in every mode. Snappy HTTP responses, and in
-    // setup mode phones that join from the QR code stay (with sleep on, iPhones dropped
-    // the setup network within a second of their connectivity check).
+    // Mains power: no modem sleep, in every mode. Snappy HTTP responses, and in setup mode
+    // phones that join from the QR code stay (with sleep on, iPhones dropped the setup
+    // network within a second of their connectivity check).
     esp_err_t ps = esp_wifi_set_ps(WIFI_PS_NONE);
     if (ps != ESP_OK) {
         ESP_LOGW(TAG, "Couldn't turn off Wi-Fi power saving: %s", esp_err_to_name(ps));
@@ -185,40 +175,41 @@ void net_start(clock_config_t *cfg)
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
 
-    // Firmware before 0.6 had the network compiled in; the Wi-Fi driver kept its own copy
-    // in NVS. Adopt it once, so updating doesn't knock the clock off the network.
+    // Firmware that kept the network in the Wi-Fi driver's own storage: adopt it once, so
+    // updating doesn't knock the device off the network.
     wifi_config_t wc = {0};
-    if (!cfg->ssid[0] && esp_wifi_get_config(WIFI_IF_STA, &wc) == ESP_OK && wc.sta.ssid[0]) {
-        strlcpy(cfg->ssid, (const char *)wc.sta.ssid, sizeof(cfg->ssid));
-        strlcpy(cfg->pass, (const char *)wc.sta.password, sizeof(cfg->pass));
-        settings_save(cfg);
+    if (!ssid[0] && esp_wifi_get_config(WIFI_IF_STA, &wc) == ESP_OK && wc.sta.ssid[0]) {
+        strlcpy(ssid, (const char *)wc.sta.ssid, sizeof(ssid));
+        strlcpy(pass, (const char *)wc.sta.password, sizeof(pass));
+        hab_settings_set_wifi(ssid, pass);
         ESP_LOGI(TAG, "Adopted the network saved by earlier firmware");
     }
-    // From here on our settings are the only copy.
+    // From here on hab_settings holds the only copy.
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
 
     ESP_ERROR_CHECK(mdns_init());
     mdns_hostname_set(s_hostname);
-    char instance[48];
-    snprintf(instance, sizeof(instance), "Porthole %s", s_hostname);
+    char instance[64];
+    snprintf(instance, sizeof(instance), "%s %s", s_product, s_hostname);
     mdns_instance_name_set(instance);
     mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
 
-    if (!cfg->ssid[0]) {
+    if (!ssid[0]) {
         ESP_LOGW(TAG, "No Wi-Fi saved: starting setup");
-        net_enter_setup(false);
+        hab_wifi_setup_enter(false);
         return;
     }
     wifi_config_t sta = {0};
-    strlcpy((char *)sta.sta.ssid, cfg->ssid, sizeof(sta.sta.ssid));
-    strlcpy((char *)sta.sta.password, cfg->pass, sizeof(sta.sta.password));
+    strlcpy((char *)sta.sta.ssid, ssid, sizeof(sta.sta.ssid));
+    strlcpy((char *)sta.sta.password, pass, sizeof(sta.sta.password));
+    memset(pass, 0, sizeof(pass));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta));
     ESP_ERROR_CHECK(esp_wifi_start());
     s_wifi_started = true;
 }
 
-bool net_wait_connected(int timeout_ms)
+bool hab_wifi_wait_connected(int timeout_ms)
 {
     if (!s_events) {
         return false;
@@ -226,10 +217,6 @@ bool net_wait_connected(int timeout_ms)
     EventBits_t bits = xEventGroupWaitBits(s_events, CONNECTED_BIT, pdFALSE, pdTRUE, pdMS_TO_TICKS(timeout_ms));
     return (bits & CONNECTED_BIT) != 0;
 }
-
-bool net_in_setup(void) { return s_setup; }
-const char *net_ip(void) { return s_ip; }
-const net_scan_t *net_scan_results(void) { return &s_scan; }
 
 static void scan(void)
 {
@@ -246,7 +233,7 @@ static void scan(void)
     }
     esp_wifi_scan_get_ap_records(&n, recs);  // strongest first
     s_scan.count = 0;
-    for (int i = 0; i < n && s_scan.count < NET_SCAN_MAX; i++) {
+    for (int i = 0; i < n && s_scan.count < HAB_WIFI_SCAN_MAX; i++) {
         const char *ssid = (const char *)recs[i].ssid;
         bool dup = !ssid[0];
         for (int j = 0; j < s_scan.count && !dup; j++) {
@@ -268,7 +255,7 @@ static void setup_timeout(void *arg)
     esp_restart();
 }
 
-void net_enter_setup(bool timeout)
+void hab_wifi_setup_enter(bool timeout)
 {
     if (s_setup) {
         return;
@@ -276,7 +263,7 @@ void net_enter_setup(bool timeout)
     s_setup = true;  // stops automatic reconnects
 
     // Scan first, as a station: once our own network is up, scanning would make it hop channels.
-    // On a new clock nothing has started the radio yet. (Its mode can't tell: an initialised
+    // On a new device nothing has started the radio yet. (Its mode can't tell: an initialised
     // but stopped driver already reports station mode, and then nothing was ever broadcast.)
     if (!s_wifi_started) {
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
@@ -289,11 +276,11 @@ void net_enter_setup(bool timeout)
 
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-    snprintf(s_ap_ssid, sizeof(s_ap_ssid), "Porthole-Setup-%02X%02X", mac[4], mac[5]);
+    snprintf(s_ap_ssid, sizeof(s_ap_ssid), "%.20s-Setup-%02X%02X", s_product, mac[4], mac[5]);  // SSIDs: 32 max
     if (!s_ap) {
         s_ap = esp_netif_create_default_wifi_ap();
         // DHCP option 114 tells newer phones where the setup page is.
-        static const char uri[] = "http://" SETUP_IP "/";
+        static const char uri[] = HAB_WIFI_SETUP_URL;
         esp_netif_dhcps_stop(s_ap);
         esp_netif_dhcps_option(s_ap, ESP_NETIF_OP_SET, ESP_NETIF_CAPTIVEPORTAL_URI, (void *)uri, strlen(uri));
         esp_netif_dhcps_start(s_ap);
@@ -305,10 +292,10 @@ void net_enter_setup(bool timeout)
     ap.ap.ssid_len = (uint8_t)strlen(s_ap_ssid);
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap));
-    dns_server_start(SETUP_IP);
-    ESP_LOGI(TAG, "Setup network \"%s\" up; page at http://%s/", s_ap_ssid, SETUP_IP);
+    hab_dns_server_start(HAB_WIFI_SETUP_IP);
+    ESP_LOGI(TAG, "Setup network \"%s\" up; page at %s", s_ap_ssid, HAB_WIFI_SETUP_URL);
 
-    show_setup_panel(false);
+    post_setup(HAB_WIFI_EVENT_SETUP_STARTED);
 
     if (timeout) {
         const esp_timer_create_args_t args = {.callback = setup_timeout, .name = "setup_timeout"};
@@ -321,17 +308,16 @@ void net_enter_setup(bool timeout)
 
 static void setup_task(void *arg)
 {
-    net_enter_setup(true);
+    hab_wifi_setup_enter(true);
     vTaskDelete(NULL);
 }
 
-void net_request_setup(void)
+void hab_wifi_setup_request(void)
 {
-    // Called from the LVGL task (the hold gesture): do the Wi-Fi work elsewhere.
     xTaskCreate(setup_task, "setup", 4096, NULL, 4, NULL);
 }
 
-esp_err_t net_try_station(const char *ssid, const char *pass, int timeout_ms, char *why, size_t why_len)
+esp_err_t hab_wifi_try_station(const char *ssid, const char *pass, int timeout_ms, char *why, size_t why_len)
 {
     why[0] = '\0';
     wifi_config_t sta = {0};

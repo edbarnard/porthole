@@ -1,13 +1,13 @@
-// Over-the-air updates (pushed): POST /ota (registered by web.c) with the raw .bin as the
-// body and, if one is set, the admin password in the "X-OTA-Token" header.
+// Habitaculum: pushed updates (POST /ota) and confirming new firmware. See hab_updates.h.
 //
 // The upload is written to the inactive app slot and booted. With
 // CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE the new image starts "pending verify":
-// ota_confirm_when_healthy() marks it good once the UI is running and the clock is either
-// on Wi-Fi or in setup mode (so the next update can still be delivered). If that doesn't
-// happen within 90 s, or the image crashes first, the bootloader reverts to the previous
-// firmware.
-#include "app.h"
+// hab_updates_confirm_when_healthy() marks it good once the device is either on Wi-Fi or in
+// setup mode (so the next update can still be delivered). If that doesn't happen within
+// 90 s, or the image crashes first, the bootloader reverts to the previous firmware.
+#include "hab_updates.h"
+#include "hab_settings.h"
+#include "hab_wifi.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -20,18 +20,10 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-static const char *TAG = "ota";
+static const char *TAG = "hab_ota";
 
 #define HEALTH_TIMEOUT_MS 90000
 #define RECV_CHUNK 4096
-
-// Firmware from this project: the running one's name, or either name it has had (it was
-// "clock" before it became "porthole"), so updates work across the rename both ways.
-bool ota_project_ok(const char *name)
-{
-    return strcmp(name, esp_app_get_description()->project_name) == 0 || strcmp(name, "porthole") == 0 ||
-           strcmp(name, "clock") == 0;
-}
 
 static void restart_task(void *arg)
 {
@@ -39,12 +31,12 @@ static void restart_task(void *arg)
     esp_restart();
 }
 
-esp_err_t ota_post_handler(httpd_req_t *req)
+esp_err_t hab_updates_ota_post_handler(httpd_req_t *req)
 {
     char token[96] = {0};
     // Like the settings page: open until an admin password is set.
-    if (settings_has_admin() && (httpd_req_get_hdr_value_str(req, "X-OTA-Token", token, sizeof(token)) != ESP_OK ||
-                                 !settings_check_admin(token))) {
+    if (hab_settings_has_admin() && (httpd_req_get_hdr_value_str(req, "X-OTA-Token", token, sizeof(token)) != ESP_OK ||
+                                 !hab_settings_check_admin(token))) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "wrong admin password");
         return ESP_FAIL;
     }
@@ -93,7 +85,7 @@ esp_err_t ota_post_handler(httpd_req_t *req)
     // Refuse images built from a different project (e.g. a stray example).
     esp_app_desc_t incoming;
     if (esp_ota_get_partition_description(target, &incoming) != ESP_OK ||
-        !ota_project_ok(incoming.project_name)) {
+        !hab_updates_project_ok(incoming.project_name)) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "image is not this project");
         return ESP_FAIL;
     }
@@ -112,7 +104,7 @@ static void health_task(void *arg)
 {
     int64_t until = esp_timer_get_time() + (int64_t)HEALTH_TIMEOUT_MS * 1000;
     while (esp_timer_get_time() < until) {
-        if (net_wait_connected(500) || net_in_setup()) {
+        if (hab_wifi_wait_connected(500) || hab_wifi_in_setup()) {
             esp_ota_mark_app_valid_cancel_rollback();
             ESP_LOGI(TAG, "New firmware confirmed");
             vTaskDelete(NULL);
@@ -124,7 +116,7 @@ static void health_task(void *arg)
     vTaskDelete(NULL);
 }
 
-void ota_confirm_when_healthy(void)
+void hab_updates_confirm_when_healthy(void)
 {
     esp_ota_img_states_t state;
     if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&

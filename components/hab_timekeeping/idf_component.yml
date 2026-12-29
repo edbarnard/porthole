@@ -1,0 +1,6 @@
+version: "0.1.0"
+description: "Habitaculum: Time zone, internet time (SNTP) and an optional real-time clock"
+license: "BSD-3-Clause"
+url: "https://github.com/edbarnard/habitaculum"
+dependencies:
+  idf: ">=5.5"

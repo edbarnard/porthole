@@ -2,6 +2,8 @@
 // (https://github.com/adsbfi/opendata; no key, about 1 request/s allowed).
 // Polls only while the radar face is on screen.
 #include "app.h"
+#include "hab_wifi.h"
+#include "hab_net_fetch.h"
 #include "radar.h"
 
 #include <ctype.h>
@@ -10,9 +12,7 @@
 #include <string.h>
 
 #include "cJSON.h"
-#include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
-#include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
 #include "freertos/FreeRTOS.h"
@@ -22,7 +22,6 @@ static const char *TAG = "radar";
 
 #define POLL_MS 5000
 #define MIN_GAP_MS 1500  // even when the range changes: stay well under 1 request/s
-#define MAX_BODY (512 * 1024)
 
 static radar_aircraft_t s_ac[RADAR_MAX_AIRCRAFT];
 static int s_saved_km;
@@ -119,69 +118,6 @@ static int parse(const char *body)
     return n;
 }
 
-// GET the URL into a PSRAM buffer. Returns the HTTP status, or -1 on a transport error.
-// Also used by weather_fetch.c.
-int http_get_psram(const char *url, const char *user_agent, char **out)
-{
-    *out = NULL;
-    esp_http_client_config_t cfg = {
-        .url = url,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .timeout_ms = 8000,
-        .user_agent = user_agent,
-        .buffer_size = 4096,
-        .buffer_size_tx = 2048,  // GitHub's download redirects go to very long URLs
-    };
-    esp_http_client_handle_t c = esp_http_client_init(&cfg);
-    if (!c) {
-        return -1;
-    }
-    int status = -1;
-    for (int hop = 0; hop < 5; hop++) {
-        if (esp_http_client_open(c, 0) != ESP_OK) {
-            status = -1;
-            break;
-        }
-        esp_http_client_fetch_headers(c);
-        status = esp_http_client_get_status_code(c);
-        if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
-            // Follow it (as esp_https_ota does): drop this body, then open the new URL.
-            esp_http_client_flush_response(c, NULL);
-            if (esp_http_client_set_redirection(c) != ESP_OK) {
-                break;
-            }
-            continue;
-        }
-        size_t cap = 64 * 1024, len = 0;
-        char *buf = psram_malloc(cap);
-        while (buf) {
-            if (len + 4096 + 1 > cap) {
-                if (cap >= MAX_BODY) {
-                    break;  // more than we'd ever draw; parse what we have (it will fail cleanly)
-                }
-                char *bigger = heap_caps_realloc(buf, cap * 2, MALLOC_CAP_SPIRAM);
-                if (!bigger) {
-                    break;
-                }
-                buf = bigger;
-                cap *= 2;
-            }
-            int r = esp_http_client_read(c, buf + len, 4096);
-            if (r <= 0) {
-                break;
-            }
-            len += (size_t)r;
-        }
-        if (buf) {
-            buf[len] = '\0';
-            *out = buf;
-        }
-        break;
-    }
-    esp_http_client_cleanup(c);
-    return status;
-}
-
 static void fetch_once(void)
 {
     double lat, lon;
@@ -192,7 +128,7 @@ static void fetch_once(void)
              ceilf(dist_nm));
 
     char *body;
-    int status = http_get_psram(url, "porthole-radar", &body);
+    int status = hab_http_get(url, "porthole-radar", &body);
     if (status != 200) {
         char msg[24];
         if (status < 0) {
@@ -241,7 +177,7 @@ static void radar_task(void *arg)
         last = xTaskGetTickCount();
         last_gen = gen;
         fetched = true;
-        if (!net_wait_connected(0)) {
+        if (!hab_wifi_wait_connected(0)) {
             show_status("No Wi-Fi");
             continue;
         }

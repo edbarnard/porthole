@@ -1,21 +1,10 @@
-// Pull updates from GitHub. .github/workflows/firmware.yml builds every push to a branch
-// clocks can follow and publishes it as the release "channel-<branch>":
-//   https://github.com/<repo>/releases/download/channel-<branch>/manifest.json
-//   https://github.com/<repo>/releases/download/channel-<branch>/porthole.bin
-// The manifest's "version" (e.g. "0.10.0-beta+1a2b3c4") is compared with the running
-// one: any difference is an update, so switching branches works in both directions.
-//
-// Checks a minute after connecting and then every 6 hours. If automatic updates are on,
-// installs between 3 and 4 am local time; otherwise (or sooner) a tap on the clock or the
-// settings page installs. Local builds (no "+commit" in the version) are never replaced
-// automatically, so a development build pushed with tools/ota.sh stays put overnight.
-//
-// No signature check: the download is HTTPS to a repository fixed at build time, and
-// whoever can push to that repository could also sign. The bootloader's rollback (see
-// ota.c) catches builds that don't come up.
-#include "app.h"
-#include "clock_ui.h"
+// Habitaculum: updates pulled from GitHub releases. See hab_updates.h.
+#include "hab_updates.h"
+#include "hab_net_fetch.h"
+#include "hab_settings.h"
+#include "hab_wifi.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -24,14 +13,15 @@
 #include "esp_crt_bundle.h"
 #include "esp_https_ota.h"
 #include "esp_log.h"
-#include "esp_lvgl_port.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
-static const char *TAG = "update";
+static const char *TAG = "hab_update";
+
+ESP_EVENT_DEFINE_BASE(HAB_UPDATE_EVENT);
 
 #define FIRST_CHECK_S 60
 #define CHECK_EVERY_S (6 * 3600)
@@ -40,17 +30,34 @@ static const char *TAG = "update";
 #define REQ_CHECK 1u
 #define REQ_INSTALL 2u
 
-static const char REPO[] = CONFIG_CLOCK_UPDATE_REPO;
-static const char BRANCHES[] = CONFIG_CLOCK_UPDATE_BRANCHES;
+static const char REPO[] = CONFIG_HAB_UPDATE_REPO;
+static const char BRANCHES[] = CONFIG_HAB_UPDATE_BRANCHES;
 
-static update_info_t s_info;
+static char s_file[48] = "firmware.bin";
+static char s_agent[48] = "hab-update";
+static const char *const *s_also_accept;
+
+static hab_update_info_t s_info;
 static SemaphoreHandle_t s_lock;
 static TaskHandle_t s_task;
 static uint32_t s_requests;  // REQ_* bits, taken by the task
 
+bool hab_updates_project_ok(const char *name)
+{
+    if (strcmp(name, esp_app_get_description()->project_name) == 0) {
+        return true;
+    }
+    for (const char *const *a = s_also_accept; a && *a; a++) {
+        if (strcmp(name, *a) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // --- branches
 
-const char *update_branch_name(int i)
+const char *hab_updates_branch_name(int i)
 {
     static char names[8][24];
     static int count = -1;
@@ -71,10 +78,10 @@ const char *update_branch_name(int i)
     return i >= 0 && i < count ? names[i] : NULL;
 }
 
-bool update_branch_valid(const char *branch)
+bool hab_updates_branch_valid(const char *branch)
 {
-    for (int i = 0; update_branch_name(i); i++) {
-        if (strcmp(branch, update_branch_name(i)) == 0) {
+    for (int i = 0; hab_updates_branch_name(i); i++) {
+        if (strcmp(branch, hab_updates_branch_name(i)) == 0) {
             return true;
         }
     }
@@ -86,11 +93,11 @@ bool update_branch_valid(const char *branch)
 static void lock(void) { xSemaphoreTake(s_lock, portMAX_DELAY); }
 static void unlock(void) { xSemaphoreGive(s_lock); }
 
-void update_get(update_info_t *out)
+void hab_updates_get(hab_update_info_t *out)
 {
     if (!s_lock) {  // not started (no update source)
         memset(out, 0, sizeof(*out));
-        out->state = UPDATE_OFF;
+        out->state = HAB_UPDATE_OFF;
         return;
     }
     lock();
@@ -98,7 +105,7 @@ void update_get(update_info_t *out)
     unlock();
 }
 
-static void set_state(update_state_t st, const char *error)
+static void set_state(hab_update_state_t st, const char *error)
 {
     lock();
     s_info.state = st;
@@ -115,18 +122,18 @@ static void request(uint32_t bits)
     xTaskNotifyGive(s_task);
 }
 
-void update_request(bool install)
+void hab_updates_request(bool install)
 {
     request(install ? REQ_CHECK | REQ_INSTALL : REQ_CHECK);
 }
 
-void update_configure(const char *branch, bool automatic)
+void hab_updates_configure(const char *branch, bool automatic)
 {
-    if (!update_branch_valid(branch)) {
+    if (!hab_updates_branch_valid(branch)) {
         return;
     }
-    settings_set_update_branch(branch);
-    settings_set_update_auto(automatic);
+    hab_settings_set_str("upd_branch", branch);
+    hab_settings_set_i32("upd_auto", automatic ? 1 : 0);
     if (!s_lock) {
         return;
     }
@@ -135,7 +142,7 @@ void update_configure(const char *branch, bool automatic)
     strlcpy(s_info.branch, branch, sizeof(s_info.branch));
     s_info.automatic = automatic;
     if (changed) {
-        s_info.state = UPDATE_UNKNOWN;
+        s_info.state = HAB_UPDATE_UNKNOWN;
         s_info.latest[0] = '\0';
         s_info.checked = 0;
     }
@@ -145,31 +152,18 @@ void update_configure(const char *branch, bool automatic)
     }
 }
 
-// --- on the clock's screen (the badge's tap runs in the LVGL task: just ask the task)
+// --- events, for the app to show (e.g. a badge to tap, a progress panel)
 
-static void badge_tapped(void)
+static void post_available(bool available)
 {
-    update_request(true);
+    esp_event_post(HAB_UPDATE_EVENT, HAB_UPDATE_EVENT_AVAILABLE, &available, sizeof(available), pdMS_TO_TICKS(100));
 }
 
-static void show_badge(bool available)
+static void post_progress(int32_t id, const char *version, int pct)
 {
-    lvgl_port_lock(0);
-    clock_ui_set_update_badge(available ? "Update available: tap" : NULL, badge_tapped);
-    lvgl_port_unlock();
-}
-
-static void show_progress(const char *version, int pct)
-{
-    char text[96];
-    if (pct < 0) {
-        snprintf(text, sizeof(text), "Downloading\n%s", version);
-    } else {
-        snprintf(text, sizeof(text), "Downloading\n%s\n\n%d%%", version, pct);
-    }
-    lvgl_port_lock(0);
-    clock_ui_show_panel("Updating", NULL, text);
-    lvgl_port_unlock();
+    hab_update_progress_t p = {.percent = pct};
+    strlcpy(p.version, version, sizeof(p.version));
+    esp_event_post(HAB_UPDATE_EVENT, id, &p, sizeof(p), pdMS_TO_TICKS(100));
 }
 
 // --- check and install
@@ -186,12 +180,12 @@ static bool check(void)
     lock();
     strlcpy(branch, s_info.branch, sizeof(branch));
     unlock();
-    set_state(UPDATE_CHECKING, NULL);
+    set_state(HAB_UPDATE_CHECKING, NULL);
 
     char url[192];
     release_url(url, sizeof(url), branch, "manifest.json");
     char *body;
-    int status = http_get_psram(url, "porthole-update", &body);
+    int status = hab_http_get(url, s_agent, &body);
     char version[32] = "";
     if (status == 200 && body) {
         cJSON *root = cJSON_Parse(body);
@@ -215,7 +209,7 @@ static bool check(void)
             snprintf(why, sizeof(why), "Unreadable manifest");
         }
         ESP_LOGW(TAG, "Check failed: %s", why);
-        set_state(UPDATE_FAILED, why);
+        set_state(HAB_UPDATE_FAILED, why);
         return false;
     }
 
@@ -224,11 +218,11 @@ static bool check(void)
     lock();
     strlcpy(s_info.latest, version, sizeof(s_info.latest));
     s_info.checked = time(NULL);
-    s_info.state = available ? UPDATE_AVAILABLE : UPDATE_CURRENT;
+    s_info.state = available ? HAB_UPDATE_AVAILABLE : HAB_UPDATE_CURRENT;
     s_info.error[0] = '\0';
     unlock();
     ESP_LOGI(TAG, "%s has %s; running %s", branch, version, running);
-    show_badge(available);
+    post_available(available);
     return true;
 }
 
@@ -238,20 +232,20 @@ static void install(void)
     lock();
     strlcpy(branch, s_info.branch, sizeof(branch));
     strlcpy(version, s_info.latest, sizeof(version));
-    s_info.state = UPDATE_INSTALLING;
+    s_info.state = HAB_UPDATE_INSTALLING;
     s_info.progress = 0;
     unlock();
     ESP_LOGI(TAG, "Installing %s from %s", version, branch);
-    show_badge(false);
-    show_progress(version, -1);
+    post_available(false);
+    post_progress(HAB_UPDATE_EVENT_PROGRESS, version, -1);
 
     char url[192];
-    release_url(url, sizeof(url), branch, "porthole.bin");
+    release_url(url, sizeof(url), branch, s_file);
     esp_http_client_config_t http = {
         .url = url,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .timeout_ms = 15000,
-        .user_agent = "porthole-update",
+        .user_agent = s_agent,
         .buffer_size = 4096,
         .buffer_size_tx = 2048,  // the redirect to GitHub's file server is a very long URL
         .keep_alive_enable = true,
@@ -265,8 +259,8 @@ static void install(void)
     } else {
         esp_app_desc_t desc;
         if (esp_https_ota_get_img_desc(ota, &desc) != ESP_OK ||
-            !ota_project_ok(desc.project_name)) {
-            why = "Not firmware for this clock";
+            !hab_updates_project_ok(desc.project_name)) {
+            why = "Not firmware for this device";
         }
     }
     int shown = -1;
@@ -279,7 +273,7 @@ static void install(void)
             lock();
             s_info.progress = pct;
             unlock();
-            show_progress(version, pct);
+            post_progress(HAB_UPDATE_EVENT_PROGRESS, version, pct);
         }
         if (err == ESP_ERR_HTTPS_OTA_IN_PROGRESS) {
             continue;
@@ -294,9 +288,7 @@ static void install(void)
         ota = NULL;
         if (err == ESP_OK) {
             ESP_LOGI(TAG, "Installed %s; restarting", version);
-            lvgl_port_lock(0);
-            clock_ui_show_panel("Updating", NULL, "Installed.\nRestarting...");
-            lvgl_port_unlock();
+            esp_event_post(HAB_UPDATE_EVENT, HAB_UPDATE_EVENT_INSTALLED, NULL, 0, pdMS_TO_TICKS(100));
             vTaskDelay(pdMS_TO_TICKS(1000));
             esp_restart();
         }
@@ -306,12 +298,9 @@ static void install(void)
         esp_https_ota_abort(ota);
     }
     ESP_LOGE(TAG, "Install failed: %s (%s)", why, esp_err_to_name(err));
-    set_state(UPDATE_FAILED, why);
-    lvgl_port_lock(0);
-    clock_ui_hide_panel();
-    clock_ui_show_toast("Update failed", 5000);
-    lvgl_port_unlock();
-    show_badge(true);  // keep offering it
+    set_state(HAB_UPDATE_FAILED, why);
+    post_progress(HAB_UPDATE_EVENT_FAILED, version, -1);
+    post_available(true);  // keep offering it
 }
 
 static int64_t mono_s(void)
@@ -340,9 +329,9 @@ static void update_task(void *arg)
         if (!req && !night && mono_s() < next_check) {
             continue;
         }
-        if (!net_wait_connected(0)) {
+        if (!hab_wifi_wait_connected(0)) {
             if (req) {
-                set_state(UPDATE_FAILED, "No Wi-Fi");
+                set_state(HAB_UPDATE_FAILED, "No Wi-Fi");
             }
             continue;
         }
@@ -352,7 +341,7 @@ static void update_task(void *arg)
         bool ok = check();
         next_check = mono_s() + (ok ? CHECK_EVERY_S : RETRY_S);
         lock();
-        bool available = s_info.state == UPDATE_AVAILABLE;
+        bool available = s_info.state == HAB_UPDATE_AVAILABLE;
         unlock();
         if (ok && available && ((req & REQ_INSTALL) || night)) {
             install();
@@ -360,21 +349,30 @@ static void update_task(void *arg)
     }
 }
 
-void update_start(void)
+void hab_updates_start(const hab_updates_config_t *cfg)
 {
+    if (cfg) {
+        if (cfg->firmware_file) {
+            strlcpy(s_file, cfg->firmware_file, sizeof(s_file));
+        }
+        if (cfg->user_agent) {
+            strlcpy(s_agent, cfg->user_agent, sizeof(s_agent));
+        }
+        s_also_accept = cfg->also_accept;
+    }
     if (!REPO[0]) {
-        ESP_LOGI(TAG, "No update repository in this build; updates only by push (tools/ota.sh)");
+        ESP_LOGI(TAG, "No update repository in this build; updates only by push (POST /ota)");
         return;
     }
     s_lock = xSemaphoreCreateMutex();
     char branch[24];
-    settings_get_update_branch(branch, sizeof(branch));
-    if (!update_branch_valid(branch)) {
-        strlcpy(branch, update_branch_name(0) ? update_branch_name(0) : "main", sizeof(branch));
+    hab_settings_get_str("upd_branch", branch, sizeof(branch), "");
+    if (!hab_updates_branch_valid(branch)) {
+        strlcpy(branch, hab_updates_branch_name(0) ? hab_updates_branch_name(0) : "main", sizeof(branch));
     }
     strlcpy(s_info.branch, branch, sizeof(s_info.branch));
-    s_info.automatic = settings_get_update_auto();
-    s_info.state = UPDATE_UNKNOWN;
+    s_info.automatic = hab_settings_get_i32("upd_auto", 1) != 0;
+    s_info.state = HAB_UPDATE_UNKNOWN;
     ESP_LOGI(TAG, "Following %s/%s (automatic: %s)", REPO, branch, s_info.automatic ? "yes" : "no");
     xTaskCreatePinnedToCore(update_task, "update", 8192, NULL, 3, &s_task, 0);
 }

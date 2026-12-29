@@ -231,7 +231,7 @@ static void hide_panel(lv_timer_t *t)
     s_panel_shown = false;
 }
 
-// What the device shows in setup mode (main/net.c), with a made-up network name.
+// What the device shows in setup mode (main/screens.c), with a made-up network name.
 static void show_setup(void)
 {
     s_panel_shown = true;
