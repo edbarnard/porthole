@@ -15,6 +15,7 @@ Scope:
 **Habitaculum**, Latin for "a little dwelling", is the root of *binnacle*: the stand on a ship that houses the compass and instruments. The library is a home for an app, with Wi-Fi, settings and updates already in place. Its Italian descendant *abitacolo* means a vehicle's cockpit.
 
 - **Repo:** `habitaculum` (github.com/edbarnard/habitaculum, not yet created).
+- **Licence:** BSD-3-Clause, "Copyright (c) 2026, Edward Barnard", as for Porthole.
 - **Code prefix:** `hab_` for functions, types, events and Kconfig options (`hab_wifi_setup_enter()`, `hab_board_info_t`, `CONFIG_HAB_*`).
 - **Component names:** `hab_<name>`, e.g. `hab_wifi_setup`, `hab_updates`.
 - **Porthole** keeps its name and repo. It is the clock project and the library's first user.
@@ -333,7 +334,6 @@ Steps 1–3 follow the stages in *Splitting the repos*.
 - **Boards to buy first for step 4:** one each from groups A, B, C.
 - **Wi-Fi setup on the P4:** does setup-network (softAP) mode work through `esp_wifi_remote`, and with which ESP-Hosted version? Must be tested on hardware.
 - **Tab5 BSP:** does `espressif/m5stack_tab5` support the ST7121 revision, and does it detect the screen chip at startup?
-- **Library license:** MIT or Apache-2.0.
 
 ## References
 

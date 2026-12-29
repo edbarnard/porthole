@@ -221,3 +221,7 @@ LVGL then redraws just those regions, which keeps animation smooth on the ESP32.
 - The I2C bus is SDA 15 / SCL 7, with touch (CST820) at 0x15, RTC (PCF85063) at 0x51 and
   IMU (QMI8658) at 0x6B. The backlight is PWM on GPIO 6.
 - The RTC stores UTC and keeps time while unplugged only if a backup cell is fitted.
+
+## License
+
+BSD 3-Clause. See [LICENSE](LICENSE).
