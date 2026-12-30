@@ -215,7 +215,7 @@ Two faces follow the sun through the day at your location (from the settings pag
   by today's sky at each hour: a daylight wedge (blue at noon, gold towards sunrise and sunset)
   and darker wedges for the twilights and night, with lines from the rim to the centre at
   sunrise, sunset and each twilight. The sun travels round its path, bright while it is up and
-  faint below the horizon. A translucent sub-dial with ordinary hands sits opposite the sun and
+  faint below the horizon. A translucent sub-dial with hour, minute and second hands sits opposite the sun and
   counts down to the next sunrise or sunset.
 
 The digital face also names the phase of the day: daylight (golden hour when the sun is low),

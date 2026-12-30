@@ -5,7 +5,7 @@
 // civil, nautical and astronomical twilight and night are darker wedges below it, with lines
 // from the rim to the centre at sunrise, sunset and each twilight. The sun travels round a
 // circular path, bright while it is up and faint below the horizon, with dots at those same
-// moments and at solar noon. A translucent sub-dial with ordinary hands sits opposite the
+// moments and at solar noon. A translucent sub-dial with hour, minute and second hands sits opposite the
 // sun and counts down to the next sunrise or sunset.
 //
 // The sky only changes with the date: it is drawn pixel by pixel into a buffer when the face
@@ -50,6 +50,7 @@ static struct tm s_tm;
 static int s_minute = -1;
 static bool s_sky_drawn;
 static char s_count[24];
+static lv_area_t s_sub_area;  // screen area of the sub-dial, redrawn each second
 
 // Point at a day fraction (0 = midnight, at the bottom) and radius, relative to `o`.
 static lv_point_precise_t at(const lv_area_t *o, float frac, float r)
@@ -259,6 +260,8 @@ static void draw_cb(lv_event_t *e)
     lv_area_t so = {(int32_t)(o.x1 - ux * SUB_SHIFT), (int32_t)(o.y1 - uy * SUB_SHIFT), 0, 0};
     lv_point_precise_t sc = {so.x1 + FACE_CX, so.y1 + FACE_CY};
     disc(layer, sc, R_SUB, 0xFFFFFF, LV_OPA_20);
+    s_sub_area = (lv_area_t){(int32_t)sc.x - R_SUB - 2, (int32_t)sc.y - R_SUB - 2,
+                             (int32_t)sc.x + R_SUB + 2, (int32_t)sc.y + R_SUB + 2};
     for (int k = 0; k < 12; k++) {
         bool major = k % 3 == 0;
         l.color = lv_color_hex(C_HAND);
@@ -280,7 +283,13 @@ static void draw_cb(lv_event_t *e)
     l.width = 5;
     l.p2 = face_polar(&so, minute / 60.0f, R_SUB - 12);
     lv_draw_line(layer, &l);
+    l.color = lv_color_hex(C_COUNT);
+    l.width = 2;
+    l.p1 = face_polar(&so, s_tm.tm_sec / 60.0f + 0.5f, 14);
+    l.p2 = face_polar(&so, s_tm.tm_sec / 60.0f, R_SUB - 6);
+    lv_draw_line(layer, &l);
     disc(layer, sc, 5, C_HAND, LV_OPA_COVER);
+    disc(layer, sc, 2, C_COUNT, LV_OPA_COVER);
 
     // The sun: a glowing disc by day, a dark disc with a light rim once it has set.
     if (solar_elevation_at(&s_day, s_now) >= SOLAR_SUNRISE_DEG) {
@@ -340,6 +349,7 @@ static void update(const struct tm *now, int millis)
     s_now = mktime(&copy);
     bool new_day = solar_day_update(&s_day, s_now);
     if (now->tm_min == s_minute && !new_day) {
+        lv_obj_invalidate_area(s_overlay, &s_sub_area);  // just the second hand moving
         return;
     }
     s_minute = now->tm_min;
