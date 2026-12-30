@@ -23,6 +23,68 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 1.15.1
+  hab_net_fetch:
+    component_hash: 1eda31656d7f320c74abd1d30b7eac13e027785500275d517c44ca1b57b01450
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: components/hab_net_fetch
+      type: git
+    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+  hab_settings_store:
+    component_hash: 3bcc6721e3c4515bc60adf318ac3b7633070e8a0d4f580af138f705126ba653c
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: components/hab_settings_store
+      type: git
+    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+  hab_timekeeping:
+    component_hash: 0cf8ad05efcaaf3ff4011ffe418ed4b460ac9aad14b7911efb147ea12db033c6
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: components/hab_timekeeping
+      type: git
+    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+  hab_updates:
+    component_hash: 7d4d2786ccd8049fbb2ee8c303e793a89216042077ea1b4bf6b50265abbf9cf9
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: components/hab_updates
+      type: git
+    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+  hab_web_settings:
+    component_hash: c8c6eb18c2e3d9ef67380576c5daab519146939a5792e7ccc25efb576e23122c
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: components/hab_web_settings
+      type: git
+    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+  hab_wifi_setup:
+    component_hash: 7c8015daefb09f05b7224597dd39593abc53d0e8614ed09e87cf354e4094c1ff
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    - name: espressif/mdns
+      version: ^1.15.1
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: components/hab_wifi_setup
+      type: git
+    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
   idf:
     source:
       type: idf
@@ -37,8 +99,14 @@ dependencies:
 direct_dependencies:
 - espressif/esp_lvgl_port
 - espressif/mdns
+- hab_net_fetch
+- hab_settings_store
+- hab_timekeeping
+- hab_updates
+- hab_web_settings
+- hab_wifi_setup
 - idf
 - lvgl/lvgl
-manifest_hash: 733df30cc221ba68a7b59d277a3a66233ee19194c5cb04baabd692b53b9e4419
+manifest_hash: 42e0b74e0705e50c3645eab3946bac9c409c05c8ef8836d2b589c62cbaaa2d1c
 target: esp32s3
 version: 2.0.0

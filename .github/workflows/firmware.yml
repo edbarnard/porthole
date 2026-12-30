@@ -27,13 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The Habitaculum components (components/hab_*) are a library: they must not use
-      # Porthole's code (main/, clock_ui, board) or LVGL.
-      - name: Check library boundary
+      # Habitaculum comes from its GitHub tag (main/idf_component.yml). A local override_path
+      # is for development only: the build here couldn't find it.
+      - name: Check no local library override
         shell: bash
         run: |
-          if grep -rnE '#include *"(app|clock_ui|board|radar|weather|lvgl|esp_lvgl_port)\.h"' components/hab_*; then
-            echo "::error::A Habitaculum component includes Porthole or LVGL code"
+          if grep -nE '^[[:space:]]*override_path:' main/idf_component.yml; then
+            echo "::error::Remove override_path from main/idf_component.yml before pushing"
             exit 1
           fi
 

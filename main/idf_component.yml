@@ -3,3 +3,32 @@ dependencies:
   # Keep the LVGL version in step with components/clock_ui and sim/CMakeLists.txt
   lvgl/lvgl: "~9.5.0"
   espressif/esp_lvgl_port: "^2.9.2"
+  # Held at the version stage 1 was tested with (hab_wifi_setup allows ^1.15.1); update on purpose.
+  espressif/mdns: "~1.15.1"
+  # Habitaculum (Wi-Fi setup, settings page, updates, time), pinned to a release tag.
+  # To work on a local checkout, add override_path: ../../habitaculum/components/<name>
+  # to an entry; never commit that (CI checks).
+  hab_settings_store:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_settings_store
+    version: v0.1.0
+  hab_wifi_setup:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_wifi_setup
+    version: v0.1.0
+  hab_net_fetch:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_net_fetch
+    version: v0.1.0
+  hab_updates:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_updates
+    version: v0.1.0
+  hab_timekeeping:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_timekeeping
+    version: v0.1.0
+  hab_web_settings:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_web_settings
+    version: v0.1.0

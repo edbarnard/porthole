@@ -22,10 +22,10 @@ These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has ea
 
 ```
 main/                 firmware app: boot, LVGL glue, the clock's settings and its parts of the
-                      web page, showing setup and updates on screen (screens.c)
-components/hab_*/     Habitaculum, the reusable library (see docs/library-plan.md): Wi-Fi and
-                      setup network, settings storage, web page, updates, time, downloads.
-                      No Porthole or LVGL code; CI checks this.
+                      web page, showing setup and updates on screen (screens.c). Wi-Fi and
+                      setup, settings storage, the web page, updates and time come from
+                      Habitaculum (github.com/edbarnard/habitaculum), pinned in
+                      main/idf_component.yml
 components/board/     board hardware: I2C, IO expander, ST7701S panel, touch, RTC, backlight
 components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simulator
   src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer

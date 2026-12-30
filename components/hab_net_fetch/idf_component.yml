@@ -1,6 +1,0 @@
-version: "0.1.0"
-description: "Habitaculum: HTTPS GET into a PSRAM buffer, following redirects"
-license: "BSD-3-Clause"
-url: "https://github.com/edbarnard/habitaculum"
-dependencies:
-  idf: ">=5.5"

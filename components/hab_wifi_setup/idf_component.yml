@@ -1,7 +1,0 @@
-version: "0.1.0"
-description: "Habitaculum: Wi-Fi station and setup network with captive portal, mDNS name"
-license: "BSD-3-Clause"
-url: "https://github.com/edbarnard/habitaculum"
-dependencies:
-  idf: ">=5.5"
-  espressif/mdns: "^1.15.1"
