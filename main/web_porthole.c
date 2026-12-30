@@ -1,6 +1,6 @@
 // Porthole's parts of the settings page (hab_web_settings shows the rest):
-//   - a Faces block: which faces to show, their order and the start face (POST /faces,
-//     applied at once)
+//   - a Faces block: which faces to show, their order, the start face and the solar dial
+//     center (POST /faces, applied at once)
 //   - a Location section in the main form: latitude, longitude and temperature units
 #include "app.h"
 #include "clock_ui.h"
@@ -64,6 +64,14 @@ static void faces_block(httpd_req_t *req)
         put_esc(req, clock_ui_face_title(i));
         put(req, "</option>");
     }
+    int center = settings_get_solar_center();
+    putf(req, "</select><label>Solar dial center</label><select name=\"solar\">"
+              "<option value=\"hands\"%s>Hands</option>"
+              "<option value=\"24\"%s>Digital, 24-hour</option>"
+              "<option value=\"12\"%s>Digital, 12-hour</option>",
+         center == CLOCK_UI_SOLAR_HANDS ? " selected" : "",
+         center == CLOCK_UI_SOLAR_DIGITAL_24 ? " selected" : "",
+         center == CLOCK_UI_SOLAR_DIGITAL_12 ? " selected" : "");
     put(req, "</select><button>Save faces</button></fieldset></form>"
              "<script>function mv(b,d){var r=b.parentNode,p=r.parentNode,"
              "o=d<0?r.previousElementSibling:r.nextElementSibling;"
@@ -105,6 +113,11 @@ static esp_err_t faces_post(httpd_req_t *req)
     int n = form_faces(body, order, 16);
     char start[24];
     hab_web_form_get(body, "start", start, sizeof(start));
+    char solar[12];
+    hab_web_form_get(body, "solar", solar, sizeof(solar));
+    clock_ui_solar_center_t center = !strcmp(solar, "24")   ? CLOCK_UI_SOLAR_DIGITAL_24
+                                     : !strcmp(solar, "12") ? CLOCK_UI_SOLAR_DIGITAL_12
+                                                            : CLOCK_UI_SOLAR_HANDS;
     free(body);
     if (n == 0) {
         hab_web_settings_page(req, "Tick at least one face.", false);
@@ -117,8 +130,10 @@ static esp_err_t faces_post(httpd_req_t *req)
     }
     settings_set_face_order(order, builtin ? 0 : n);
     settings_set_start_face(clock_ui_face_find(start));
+    settings_set_solar_center(center);
     lvgl_port_lock(0);
     clock_ui_set_order(order, n);
+    clock_ui_set_solar_dial_center(center);
     lvgl_port_unlock();
     ESP_LOGI(TAG, "Faces saved (%d shown)", n);
     hab_web_redirect(req, "/?saved=faces");

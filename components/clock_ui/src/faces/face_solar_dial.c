@@ -3,15 +3,18 @@
 // The whole dial is today's sky, by time of day: each direction takes the colour of the sky
 // at that hour, so the day is a wedge (blue at noon, gold towards sunrise and sunset) and
 // civil, nautical and astronomical twilight and night are darker wedges below it, with lines
-// from the rim to the centre at sunrise, sunset and each twilight. The sun travels round a
+// from the rim to the center at sunrise, sunset and each twilight. The sun travels round a
 // circular path, bright while it is up and faint below the horizon, with dots at those same
-// moments and at solar noon. A translucent sub-dial with hour, minute and second hands sits opposite the
-// sun and counts down to the next sunrise or sunset.
+// moments and at solar noon. A translucent sub-dial sits opposite the sun and counts down to
+// the next sunrise or sunset. It has hour, minute and second hands, or, with the digital
+// option from the settings page, the time in figures (24- or 12-hour) inside a ring of 60
+// second ticks that fill as the minute goes by.
 //
 // The sky only changes with the date: it is drawn pixel by pixel into a buffer when the face
 // opens and once a day. The rest is vector drawing on top, once a minute. Uses the location
 // from the settings page, like the digital solar face.
 #include "../clock_face.h"
+#include "clock_ui.h"
 #include "../solar.h"
 
 #include <stdio.h>
@@ -21,7 +24,8 @@
 #define R_RING 182     // the numeral ring: from here out
 #define R_NUM 202
 #define R_PATH 148     // the sun's path
-#define R_SUB 72       // sub-dial
+#define R_SUB 72       // sub-dial with hands
+#define R_SUB_DIGITAL 90  // the digital one, larger to fit the figures
 #define SUB_SHIFT 26   // how far the sub-dial moves away from the sun
 
 #define C_NUM 0xD6DDF0
@@ -50,6 +54,9 @@ static struct tm s_tm;
 static int s_minute = -1;
 static bool s_sky_drawn;
 static char s_count[24];
+static char s_time[8];
+static const char *s_ampm = "";  // "AM"/"PM" for the 12-hour digital sub-dial
+static clock_ui_solar_center_t s_center;
 static lv_area_t s_sub_area;  // screen area of the sub-dial, redrawn each second
 
 // Point at a day fraction (0 = midnight, at the bottom) and radius, relative to `o`.
@@ -92,7 +99,7 @@ static float fast_atan2(float y, float x)
 static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 
 // The sky: each pixel takes the colour of the sky at the time of day its direction stands
-// for, so phases are wedges meeting at the centre.
+// for, so phases are wedges meeting at the center.
 static void render_sky(void)
 {
     if (!s_buf || s_day.count < 2) {
@@ -169,7 +176,7 @@ static void text_at(lv_layer_t *layer, const char *s, lv_point_precise_t c, cons
     d.color = lv_color_hex(color);
     d.align = LV_TEXT_ALIGN_CENTER;
     int32_t h = lv_font_get_line_height(font);
-    lv_area_t a = {(int32_t)c.x - 60, (int32_t)c.y - h / 2, (int32_t)c.x + 60, (int32_t)c.y + h / 2};
+    lv_area_t a = {(int32_t)c.x - 90, (int32_t)c.y - h / 2, (int32_t)c.x + 90, (int32_t)c.y + h / 2};
     lv_draw_label(layer, &d, &a);
 }
 
@@ -177,6 +184,80 @@ static void event_dot(lv_layer_t *layer, const lv_area_t *o, time_t t, float r, 
 {
     if (t) {
         disc(layer, at(o, solar_day_fraction(&s_day, t), R_PATH), r, color, LV_OPA_COVER);
+    }
+}
+
+// Sub-dial with hour, minute and second hands, and the countdown below the center.
+static void draw_sub_hands(lv_layer_t *layer, const lv_area_t *so, lv_point_precise_t sc, lv_draw_line_dsc_t *l)
+{
+    for (int k = 0; k < 12; k++) {
+        bool major = k % 3 == 0;
+        l->color = lv_color_hex(C_HAND);
+        l->opa = major ? LV_OPA_COVER : LV_OPA_70;
+        l->width = major ? 3 : 2;
+        l->p1 = face_polar(so, k / 12.0f, major ? R_SUB - 15 : R_SUB - 10);
+        l->p2 = face_polar(so, k / 12.0f, R_SUB - 4);
+        lv_draw_line(layer, l);
+    }
+    l->opa = LV_OPA_COVER;
+    text_at(layer, s_count, (lv_point_precise_t){sc.x, sc.y + 30}, &lv_font_montserrat_14, C_COUNT);
+    float minute = s_tm.tm_min + s_tm.tm_sec / 60.0f;
+    float hour = (s_tm.tm_hour % 12) + minute / 60.0f;
+    l->color = lv_color_hex(C_HAND);
+    l->width = 7;
+    l->p1 = sc;
+    l->p2 = face_polar(so, hour / 12.0f, R_SUB - 32);
+    lv_draw_line(layer, l);
+    l->width = 5;
+    l->p2 = face_polar(so, minute / 60.0f, R_SUB - 12);
+    lv_draw_line(layer, l);
+    l->color = lv_color_hex(C_COUNT);
+    l->width = 2;
+    l->p1 = face_polar(so, s_tm.tm_sec / 60.0f + 0.5f, 14);
+    l->p2 = face_polar(so, s_tm.tm_sec / 60.0f, R_SUB - 6);
+    lv_draw_line(layer, l);
+    disc(layer, sc, 5, C_HAND, LV_OPA_COVER);
+    disc(layer, sc, 2, C_COUNT, LV_OPA_COVER);
+}
+
+// Digital sub-dial: the time in figures, the countdown below, and 60 second ticks round the
+// edge, bright up to the current second and faint after it.
+static void draw_sub_digital(lv_layer_t *layer, const lv_area_t *so, lv_point_precise_t sc, lv_draw_line_dsc_t *l)
+{
+    l->color = lv_color_hex(C_HAND);
+    for (int k = 0; k < 60; k++) {
+        bool major = k % 5 == 0;
+        l->opa = k <= s_tm.tm_sec ? LV_OPA_COVER : LV_OPA_30;
+        l->width = major ? 3 : 2;
+        l->p1 = face_polar(so, k / 60.0f, R_SUB_DIGITAL - (major ? 14 : 11));
+        l->p2 = face_polar(so, k / 60.0f, R_SUB_DIGITAL - 4);
+        lv_draw_line(layer, l);
+    }
+    l->opa = LV_OPA_COVER;
+    text_at(layer, s_time, (lv_point_precise_t){sc.x, sc.y - 2}, &lv_font_montserrat_48, C_HAND);
+    if (s_center == CLOCK_UI_SOLAR_DIGITAL_12) {
+        text_at(layer, s_ampm, (lv_point_precise_t){sc.x, sc.y - 38}, &lv_font_montserrat_14, C_HAND);
+    }
+    text_at(layer, s_count, (lv_point_precise_t){sc.x, sc.y + 36}, &lv_font_montserrat_14, C_COUNT);
+}
+
+static void format_time(void)
+{
+    int h = s_tm.tm_hour % 24, m = s_tm.tm_min % 60;
+    if (s_center == CLOCK_UI_SOLAR_DIGITAL_12) {
+        snprintf(s_time, sizeof(s_time), "%d:%02d", h % 12 ? h % 12 : 12, m);
+        s_ampm = h < 12 ? "AM" : "PM";
+    } else {
+        snprintf(s_time, sizeof(s_time), "%02d:%02d", h, m);
+    }
+}
+
+void clock_ui_set_solar_dial_center(clock_ui_solar_center_t center)
+{
+    s_center = center;
+    format_time();
+    if (s_overlay) {
+        lv_obj_invalidate(s_overlay);
     }
 }
 
@@ -204,7 +285,7 @@ static void draw_cb(lv_event_t *e)
         text_at(layer, num, at(&o, (h % 24) / 24.0f, R_NUM), &lv_font_montserrat_20, C_NUM);
     }
 
-    // Sunrise, sunset and the twilights: lines from the rim to the centre.
+    // Sunrise, sunset and the twilights: lines from the rim to the center.
     const time_t moments[] = {s_day.astro_dawn, s_day.nautical_dawn, s_day.civil_dawn, s_day.rise,
                               s_day.set, s_day.civil_dusk, s_day.nautical_dusk, s_day.astro_dusk};
     for (int k = 0; k < 8; k++) {
@@ -259,37 +340,15 @@ static void draw_cb(lv_event_t *e)
     float ux = (sun.x - c.x) / R_PATH, uy = (sun.y - c.y) / R_PATH;
     lv_area_t so = {(int32_t)(o.x1 - ux * SUB_SHIFT), (int32_t)(o.y1 - uy * SUB_SHIFT), 0, 0};
     lv_point_precise_t sc = {so.x1 + FACE_CX, so.y1 + FACE_CY};
-    disc(layer, sc, R_SUB, 0xFFFFFF, LV_OPA_20);
-    s_sub_area = (lv_area_t){(int32_t)sc.x - R_SUB - 2, (int32_t)sc.y - R_SUB - 2,
-                             (int32_t)sc.x + R_SUB + 2, (int32_t)sc.y + R_SUB + 2};
-    for (int k = 0; k < 12; k++) {
-        bool major = k % 3 == 0;
-        l.color = lv_color_hex(C_HAND);
-        l.opa = major ? LV_OPA_COVER : LV_OPA_70;
-        l.width = major ? 3 : 2;
-        l.p1 = face_polar(&so, k / 12.0f, major ? R_SUB - 15 : R_SUB - 10);
-        l.p2 = face_polar(&so, k / 12.0f, R_SUB - 4);
-        lv_draw_line(layer, &l);
+    int r = s_center != CLOCK_UI_SOLAR_HANDS ? R_SUB_DIGITAL : R_SUB;
+    disc(layer, sc, r, 0xFFFFFF, LV_OPA_20);
+    s_sub_area = (lv_area_t){(int32_t)sc.x - r - 2, (int32_t)sc.y - r - 2,
+                             (int32_t)sc.x + r + 2, (int32_t)sc.y + r + 2};
+    if (s_center != CLOCK_UI_SOLAR_HANDS) {
+        draw_sub_digital(layer, &so, sc, &l);
+    } else {
+        draw_sub_hands(layer, &so, sc, &l);
     }
-    l.opa = LV_OPA_COVER;
-    text_at(layer, s_count, (lv_point_precise_t){sc.x, sc.y + 30}, &lv_font_montserrat_14, C_COUNT);
-    float minute = s_tm.tm_min + s_tm.tm_sec / 60.0f;
-    float hour = (s_tm.tm_hour % 12) + minute / 60.0f;
-    l.color = lv_color_hex(C_HAND);
-    l.width = 7;
-    l.p1 = sc;
-    l.p2 = face_polar(&so, hour / 12.0f, R_SUB - 32);
-    lv_draw_line(layer, &l);
-    l.width = 5;
-    l.p2 = face_polar(&so, minute / 60.0f, R_SUB - 12);
-    lv_draw_line(layer, &l);
-    l.color = lv_color_hex(C_COUNT);
-    l.width = 2;
-    l.p1 = face_polar(&so, s_tm.tm_sec / 60.0f + 0.5f, 14);
-    l.p2 = face_polar(&so, s_tm.tm_sec / 60.0f, R_SUB - 6);
-    lv_draw_line(layer, &l);
-    disc(layer, sc, 5, C_HAND, LV_OPA_COVER);
-    disc(layer, sc, 2, C_COUNT, LV_OPA_COVER);
 
     // The sun: a glowing disc by day, a dark disc with a light rim once it has set.
     if (solar_elevation_at(&s_day, s_now) >= SOLAR_SUNRISE_DEG) {
@@ -353,6 +412,7 @@ static void update(const struct tm *now, int millis)
         return;
     }
     s_minute = now->tm_min;
+    format_time();
 
     const char *what;
     time_t when;

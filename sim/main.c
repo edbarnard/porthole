@@ -277,6 +277,10 @@ int main(int argc, char **argv)
             setup = true;
         } else if (!strcmp(argv[i], "--setup-joined")) {
             setup_joined = true;
+        } else if (!strcmp(argv[i], "--solar-digital")) {
+            clock_ui_set_solar_dial_center(CLOCK_UI_SOLAR_DIGITAL_24);
+        } else if (!strcmp(argv[i], "--solar-12h")) {
+            clock_ui_set_solar_dial_center(CLOCK_UI_SOLAR_DIGITAL_12);
         } else if (!strcmp(argv[i], "--update")) {
             update = true;
         } else if (!strcmp(argv[i], "--start") && i + 1 < argc) {
@@ -290,7 +294,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         } else {
-            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--date YYYY-MM-DD] [--speed X] [--screenshot F.ppm] [--setup] [--setup-joined] [--update] [--address IP]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--face N] [--start HH:MM[:SS]] [--date YYYY-MM-DD] [--speed X] [--screenshot F.ppm] [--setup] [--setup-joined] [--update] [--solar-digital] [--solar-12h] [--address IP]\n", argv[0]);
             return 1;
         }
     }

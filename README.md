@@ -187,7 +187,7 @@ The same applies to `build/` and `managed_components/`.
 The radar face shows live air traffic around a fixed point, using the free
 [adsb.fi open data API](https://github.com/adsbfi/opendata) (no key; about 1 request/s allowed).
 The clock polls every 5 s, and only while that face is on screen. Between polls it moves each
-aircraft along its track. Set the centre on the settings page; that position is sent to
+aircraft along its track. Set the center on the settings page; that position is sent to
 adsb.fi with every request. Without one, the face shows no traffic.
 
 Swipe up for a wider range and down to zoom in (15/30/60/120/240 km to the outer ring). Colour shows
@@ -213,13 +213,18 @@ Two faces follow the sun through the day at your location (from the settings pag
   the curve, and the sky takes the colour of its height.
 - **Solar dial** is a 24-hour dial with noon at the top and midnight at the bottom, coloured
   by today's sky at each hour: a daylight wedge (blue at noon, gold towards sunrise and sunset)
-  and darker wedges for the twilights and night, with lines from the rim to the centre at
+  and darker wedges for the twilights and night, with lines from the rim to the center at
   sunrise, sunset and each twilight. The sun travels round its path, bright while it is up and
-  faint below the horizon. A translucent sub-dial with hour, minute and second hands sits opposite the sun and
-  counts down to the next sunrise or sunset.
+  faint below the horizon. A translucent sub-dial sits opposite the sun and counts down to the
+  next sunrise or sunset. It has hour, minute and second hands, or, with **Solar dial center:
+  Digital** (24- or 12-hour) in the Faces block of the settings page, the time in figures
+  inside a ring of 60 second ticks that fill as the minute goes by.
+
+<img src="docs/screenshots/13-solar-dial.png" width="240" alt="Solar dial with hands">
+<img src="docs/screenshots/13-solar-dial-digital.png" width="240" alt="Solar dial, digital center">
 
 The digital face also names the phase of the day: daylight (golden hour when the sun is low),
-then civil, nautical and astronomical twilight (the sun's centre 0–6°, 6–12° and 12–18° below
+then civil, nautical and astronomical twilight (the sun's center 0–6°, 6–12° and 12–18° below
 the horizon), then night. Both work the sun out on the clock from the date and location, with
 no network needed. Without a location they guess from the time zone (the digital face says so).
 

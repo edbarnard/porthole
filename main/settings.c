@@ -115,6 +115,16 @@ void settings_set_face_order(const int *faces, int n)
     hab_settings_set_strs(keys, values, 2);
 }
 
+int settings_get_solar_center(void)
+{
+    return hab_settings_get_i32("solar_center", CLOCK_UI_SOLAR_HANDS);
+}
+
+void settings_set_solar_center(int center)
+{
+    hab_settings_set_i32("solar_center", center);
+}
+
 int settings_get_start_face(void)
 {
     char name[24];

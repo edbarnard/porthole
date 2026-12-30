@@ -33,6 +33,14 @@ int clock_ui_current_face(void);
 void clock_ui_set_order(const int *faces, int n);
 bool clock_ui_face_shown(int index);
 
+// Solar dial: what its sub-dial shows (default: hands).
+typedef enum {
+    CLOCK_UI_SOLAR_HANDS,       // hour, minute and second hands
+    CLOCK_UI_SOLAR_DIGITAL_24,  // "17:43"
+    CLOCK_UI_SOLAR_DIGITAL_12,  // "5:43" with PM above
+} clock_ui_solar_center_t;
+void clock_ui_set_solar_dial_center(clock_ui_solar_center_t center);
+
 // Switch faces by dimming the screen to black, swapping while it is dark and brightening
 // again, instead of cross-fading in LVGL. Costs no drawing, so it can't stutter. `cb` sets
 // the backlight relative to its normal level; NULL goes back to the LVGL cross-fade.

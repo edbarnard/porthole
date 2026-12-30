@@ -12,7 +12,7 @@
 
 // settings.c: Porthole's own settings (hab_settings keeps Wi-Fi, name, time zone, password).
 typedef struct {
-    char lat[16];  // radar centre, decimal degrees as typed; empty = radar off
+    char lat[16];  // radar center, decimal degrees as typed; empty = radar off
     char lon[16];
     char units[2];  // "C" or "F"
 } clock_config_t;
@@ -25,6 +25,8 @@ int settings_face_order(int *faces, int max);  // swipe order; 0 = all faces
 void settings_set_face_order(const int *faces, int n);
 int settings_get_start_face(void);  // face to start on, or -1: the last one shown
 void settings_set_start_face(int index);
+int settings_get_solar_center(void);  // a clock_ui_solar_center_t: solar dial sub-dial
+void settings_set_solar_center(int center);
 int settings_get_face(void);        // the last one shown
 void settings_set_face(int index);
 int settings_get_radar_km(void);
