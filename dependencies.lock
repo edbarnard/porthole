@@ -1,6 +1,6 @@
 dependencies:
   espressif/esp_lvgl_port:
-    component_hash: d6e8ea2e84d1042dcec295222b9d3c33ee939f5093e4881c0ab5d7873471d1b5
+    component_hash: d16fdafdd68b6bd55f824fe8b63ccfad459c67edb00442c495666afaf462951b
     dependencies:
     - name: idf
       require: private
@@ -12,7 +12,7 @@ dependencies:
     source:
       registry_url: https://components.espressif.com/
       type: service
-    version: 2.9.2
+    version: 2.9.3
   espressif/mdns:
     component_hash: 2fa43caa78cc170842255bc7bf71f306bc815cae12e9496bfb12372423019ac7
     dependencies:
@@ -32,7 +32,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_net_fetch
       type: git
-    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
   hab_settings_store:
     component_hash: 3bcc6721e3c4515bc60adf318ac3b7633070e8a0d4f580af138f705126ba653c
     dependencies:
@@ -42,7 +42,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_settings_store
       type: git
-    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
   hab_timekeeping:
     component_hash: 0cf8ad05efcaaf3ff4011ffe418ed4b460ac9aad14b7911efb147ea12db033c6
     dependencies:
@@ -52,7 +52,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_timekeeping
       type: git
-    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
   hab_updates:
     component_hash: 7d4d2786ccd8049fbb2ee8c303e793a89216042077ea1b4bf6b50265abbf9cf9
     dependencies:
@@ -62,7 +62,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_updates
       type: git
-    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
   hab_web_settings:
     component_hash: c8c6eb18c2e3d9ef67380576c5daab519146939a5792e7ccc25efb576e23122c
     dependencies:
@@ -72,9 +72,9 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_web_settings
       type: git
-    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
   hab_wifi_setup:
-    component_hash: 7c8015daefb09f05b7224597dd39593abc53d0e8614ed09e87cf354e4094c1ff
+    component_hash: b3e71efd04881bc47a49a0dc4b763381315a9348c37cdd4e6100243c0f31a2e0
     dependencies:
     - name: idf
       version: '>=5.5'
@@ -84,7 +84,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_wifi_setup
       type: git
-    version: 34ba70be352298f2fa9784e99b5402105fcb64ad
+    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
   idf:
     source:
       type: idf
@@ -107,6 +107,6 @@ direct_dependencies:
 - hab_wifi_setup
 - idf
 - lvgl/lvgl
-manifest_hash: 42e0b74e0705e50c3645eab3946bac9c409c05c8ef8836d2b589c62cbaaa2d1c
+manifest_hash: 575bbc5a1fb47e29f5be5eda35b5fa2cbf17a68903555900c2a919b80da55724
 target: esp32s3
 version: 2.0.0

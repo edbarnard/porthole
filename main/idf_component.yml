@@ -11,24 +11,24 @@ dependencies:
   hab_settings_store:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_settings_store
-    version: v0.1.0
+    version: v0.1.1
   hab_wifi_setup:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_wifi_setup
-    version: v0.1.0
+    version: v0.1.1
   hab_net_fetch:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_net_fetch
-    version: v0.1.0
+    version: v0.1.1
   hab_updates:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_updates
-    version: v0.1.0
+    version: v0.1.1
   hab_timekeeping:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_timekeeping
-    version: v0.1.0
+    version: v0.1.1
   hab_web_settings:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_web_settings
-    version: v0.1.0
+    version: v0.1.1
