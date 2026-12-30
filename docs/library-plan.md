@@ -1,6 +1,9 @@
 # Habitaculum: reusable ESP32 display library — plan
 
-Status: planning, December 2026. Nothing below is built yet.
+Status, 30 December 2026:
+- **Done:** steps 1 and 3. Six components live in github.com/edbarnard/habitaculum (v0.1.1); Porthole uses them from there.
+- **Tested on hardware:** Porthole (Waveshare ESP32-S3-Touch-LCD-2.1); `hello_headless` on an M5Stack StickS3 and an Elecrow CrowPanel Advance 7" V1.5, with their screens off.
+- **Next:** step 2, the board layer, done after the split rather than before it. The detailed plan is in *Step 2 in detail* below.
 
 ## Goal
 
@@ -311,7 +314,7 @@ Steps 1–3 follow the stages in *Splitting the repos*.
    - Replace direct screen calls with events. No library component depends on LVGL except `hab_screen_kit`.
    - Remove "Porthole" and "clock" from library code.
    - Check on a clock: setup, settings page, both update paths.
-2. **Board layer** (still inside Porthole, before the split).
+2. **Board layer** (now after the split, in habitaculum; see *Step 2 in detail*).
    - Add `hab_board_info_t` and the board API, with the Waveshare 2.1 as the first board folder.
    - Board ID in the firmware image and in update checks; one release file per board.
    - Simulator takes board size, shape and input type.
@@ -329,6 +332,135 @@ Steps 1–3 follow the stages in *Splitting the repos*.
    Then other boards in each group, as *builds only* until tested.
 5. **Porthole on other boards.** Faces that adapt to larger or rectangular screens. This is Porthole work, not library work.
 6. **Later.** C6 coprocessor updates; a browser-based flashing page, with Improv Wi-Fi over USB so the same page also sets the Wi-Fi (useful for screenless boards); publishing to the Espressif Component Registry once the APIs settle; a no-PSRAM "lite" build.
+
+## Step 2 in detail: the board layer
+
+Written 30 December 2026, after `hello_headless` ran on the StickS3 and the CrowPanel. It replaces the sketch in *Board description* where the two differ.
+
+### Goal
+
+One board API, so the same app code starts the screen, touch, backlight, buttons and clock on any supported board. Three boards, in this order:
+
+1. **Elecrow CrowPanel Advance 7" (V1.3–V1.5):** 800×480 RGB, GT911 touch, backlight through a helper chip. The simplest display: no setup sequence.
+2. **Waveshare ESP32-S3-Touch-LCD-2.1 (Porthole):** 480×480 round RGB, ST7701S set up over 3-wire SPI, IO expander, RTC. Porthole's `components/board` and `main/display.c` move here.
+3. **M5Stack StickS3** (step 2c, after the other two): 135×240 SPI ST7789P3, two buttons, M5PM1 power chip, battery.
+
+The first two share the RGB group code, which is why they come first.
+
+### Components
+
+```
+components/hab_board/
+  include/hab_board.h          # info, init, backlight, buttons, RTC, LED: no LVGL
+  include/hab_board_display.h  # hab_board_display_start() -> lv_display_t*: LVGL only here
+  hab_board_rgb.c              # group A: RGB panel + esp_lvgl_port, from a timing/pin table
+  hab_board_spi.c              # group C: SPI panels (step 2c)
+  Kconfig                      # choice HAB_BOARD: none / each board
+boards/hab_board_elecrow_crowpanel_advance_7/
+boards/hab_board_waveshare_s3_lcd_2_1/
+boards/hab_board_m5stack_sticks3/          # step 2c
+```
+
+- **Two headers:** a screenless app includes only `hab_board.h`, which has no LVGL types. The CI boundary check allows LVGL in `hab_board_display.h` and `hab_board_rgb.c`/`hab_board_spi.c` only (and later `hab_screen_kit`).
+- **Board choice:** a Kconfig choice in `hab_board`, set by the board's `sdkconfig.defaults`. Each board component compiles to nothing unless chosen. `HAB_BOARD_NONE` is the default, so `hello_headless` keeps working unchanged; its `boards/*.defaults` files stay for screenless use of screen boards.
+- **Board folder:** `board.c` (the info table, init, and anything special), `idf_component.yml` (drivers such as `espressif/esp_lcd_touch_gt911`), `Kconfig`, `sdkconfig.defaults` (flash size, PSRAM mode, CPU speed, partitions).
+
+### API (first version)
+
+```c
+// hab_board.h
+typedef struct {
+    const char *id;            // "elecrow_crowpanel_advance_7": in the firmware, checked by updates
+    const char *name;          // "Elecrow CrowPanel Advance 7.0\" (V1.3-V1.5)"
+    uint16_t w, h;             // 0 when there's no screen
+    bool round;
+    uint32_t inputs;           // HAB_IN_TOUCH | HAB_IN_BUTTONS
+    uint32_t has;              // HAB_HAS_RTC | HAB_HAS_BATTERY | HAB_HAS_BUZZER | HAB_HAS_LED
+    int setup_button;          // index of the button held to open setup, or -1
+} hab_board_info_t;
+
+esp_err_t hab_board_init(void);               // buses, expanders, power chip; call first
+const hab_board_info_t *hab_board_info(void);
+void hab_board_backlight_set(uint8_t percent); // 0 = off
+int  hab_board_button_count(void);
+bool hab_board_button_pressed(int index);
+esp_err_t hab_board_rtc_read(struct tm *utc, bool *valid);   // ESP_ERR_NOT_SUPPORTED without RTC
+esp_err_t hab_board_rtc_write(const struct tm *utc);
+void hab_board_buzzer(bool on);
+
+// hab_board_display.h
+lv_display_t *hab_board_display_start(void);  // display + touch registered with LVGL (esp_lvgl_port)
+```
+
+- **Fields left out until a board needs them:** `dpi`, `size_class`, `power`, `psram_bytes`, `wifi_hosted`, battery and power-off calls. They come with the StickS3 (battery) and the P4 boards.
+- **RTC hooks into `hab_timekeeping`** through the read/write callbacks `hab_time_init()` already takes.
+- **Setup button:** a small helper in `hab_board` (`hab_board_watch_setup_button(ms, cb)`) replaces the button task in `hello_headless`, so screen and screenless apps share it.
+
+### RGB group code
+
+One function builds the panel, frame buffers, bounce buffers, LVGL display and touch from a table:
+
+```c
+typedef struct {
+    uint16_t w, h;
+    uint32_t pclk_hz;
+    uint8_t hsync_pulse, hsync_back, hsync_front, vsync_pulse, vsync_back, vsync_front;
+    bool pclk_active_neg;
+    int de, vsync, hsync, pclk, data[16];   // data[0..15] = B0-B4, G0-G5, R0-R4
+    uint16_t bounce_lines;
+} hab_rgb_panel_t;
+```
+
+- **Porthole's tuned setup is the default for the group:** LVGL draws straight into two PSRAM frame buffers (direct mode), swapped with the panel's refresh, with bounce buffers in internal RAM so Wi-Fi and flash writes don't make the picture drift. Porthole has run this way for weeks.
+- **800×480 is 1.6× Porthole's pixels:** two buffers are 1.5 MB of the 8 MB PSRAM. Watch frame rate and drift with Wi-Fi busy; if needed, more bounce lines or a lower pixel clock.
+- **Board hooks around the table:** `before_panel` (Waveshare: ST7701S setup over SPI through the IO expander; CrowPanel: nothing) and `touch_start`.
+
+### CrowPanel Advance 7" (V1.3–V1.5) facts
+
+From Elecrow's V1.3–V1.5 ESP-IDF example, ESPHome config and the V1.5 schematic (Elecrow-RD/CrowPanel-Advance-7-HMI-ESP32-S3-AI-Powered-IPS-Touch-Screen-800x480). V1.4 changed the buttons and V1.5 the touch connector's packaging; the pins and chips are the same as V1.3.
+
+- **Module:** ESP32-S3-WROOM-1-N16R8 (16 MB flash, 8 MB octal PSRAM). USB through a CH340-family chip (1a86:7522), which macOS doesn't recognise without WCH's driver; Linux's `ch341` driver does in newer kernels (Debian 12's 6.1 worked; Debian 11's 5.10 didn't, and adding the ID by hand failed).
+- **Panel:** 800×480, no setup sequence, no reset or DISP pin.
+  - DE 42, VSYNC 41, HSYNC 40, PCLK 39 (sampled on the falling edge).
+  - Data B0-B4 = 21, 47, 48, 45, 38; G0-G5 = 9, 10, 11, 12, 13, 14; R0-R4 = 7, 17, 18, 3, 46.
+  - Sync pulse 4, porches 8/8, both directions. Pixel clock 16 MHz in the IDF example, 20 MHz in ESPHome: start at 16.
+- **I2C:** SDA 15, SCL 16. Helper chip STC8H1K28 at 0x30, one byte per command:
+  - `250`: enable touch (the helper drives the touch reset, TP_RST);
+  - `0`-`244`: backlight brightness, 0 the brightest; `245`: backlight off;
+  - `246`/`247`: buzzer on/off (wiki).
+  - Start-up order in Elecrow's code: I2C, 50 ms, `250`, `0`, then the panel.
+- **Touch:** GT911 on the same bus, interrupt on GPIO 1, reset through the helper.
+- **No RTC found on the bus.** Buttons: BOOT (GPIO 0) and RST only.
+- **Not used yet:** microphone (GPIO 19/20), speaker and SD card (shared GPIO 4-6, chosen by switches), the wireless-module slot.
+
+### Examples
+
+- **`examples/hello_panel`:** the screen version of `hello_headless`. One LVGL screen showing the device name, Wi-Fi state, the setup QR code and network name, the address once online, and the update badge (tap twice to install). It draws these itself for now, from the library's events.
+- **`hab_screen_kit` comes after two screen boards work.** Its job is to generalise those screens (QR panel, toasts, badge, progress) for any size and input. Writing it against one board would bake in that board's layout.
+
+### Updates across boards
+
+- **Board ID in the firmware:** `hab_board_info()->id`, also written into a small read-only record in the image so an update can be checked before it runs.
+- **Refuse other boards:** `hab_updates` (both the push and GitHub paths) refuses an image whose board ID differs, as it already refuses another project's image.
+- **Release files:** `<project>-<board_id>.bin`, with the board IDs listed in `manifest.json`.
+- **Porthole compatibility:** existing clocks fetch `porthole.bin` and don't know about board IDs. Porthole keeps publishing `porthole.bin` for the Waveshare board, alongside the new name, until every clock runs a version that reads the board ID. A missing board ID is treated as "the board this release was built for".
+
+### Order of work
+
+Each step is checked on hardware before the next.
+
+1. **`hab_board` with the CrowPanel**, in habitaculum: API, Kconfig choice, RGB group code, CrowPanel board folder, `hello_panel`. Check: picture, colours, no drift with Wi-Fi busy, touch, backlight levels and off, BOOT held opens setup, setup QR scans, pushed update.
+2. **Waveshare 2.1 board folder**, moved from Porthole's `components/board` and `main/display.c`. Check: `hello_panel` on the round screen.
+3. **Porthole uses `hab_board`**, through the git dependency (Porthole beta, then f2a5, then main). Check: every face, dimming between faces, touch, the RTC across a power cut, both update paths.
+4. **Board IDs in updates**, as above. Tag the library `v0.2.0`.
+5. **StickS3 (step 2c):** SPI group code, M5PM1 driver (power hold, LCD power, battery), buttons as LVGL keypad input, and the button versions of setup and install.
+
+### Decisions to make
+
+- **Pixel clock for the CrowPanel:** 16 or 20 MHz. Decide from step 1's tests.
+- **`hello_panel` resolution handling:** lay out for both 800×480 and 480×480 round from the start, or CrowPanel first and adapt in step 2.
+- **Porthole release names:** when to stop publishing the plain `porthole.bin`.
+- **CrowPanel extras** (buzzer, microphone, SD card, wireless module): leave out of the board API until an app needs them.
 
 ## Open questions
 
