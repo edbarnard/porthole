@@ -3,7 +3,8 @@
 Status, 30 December 2026:
 - **Done:** steps 1 and 3. Six components live in github.com/edbarnard/habitaculum (v0.1.1); Porthole uses them from there.
 - **Tested on hardware:** Porthole (Waveshare ESP32-S3-Touch-LCD-2.1); `hello_headless` on an M5Stack StickS3 and an Elecrow CrowPanel Advance 7" V1.5, with their screens off.
-- **Next:** step 2, the board layer, done after the split rather than before it. The detailed plan is in *Step 2 in detail* below.
+- **Board layer (step 2):** `hab_board` with the CrowPanel and the Waveshare 2.1 is in habitaculum's main branch (not yet tagged), both tested with `hello_panel`. Holding the screen or the setup button opens setup on any board (`hab_board_watch_setup`). Porthole's beta branch now uses it (order of work, step 3).
+- **Next:** board IDs in updates, then tag v0.2.0. The detailed plan is in *Step 2 in detail* below.
 
 ## Goal
 
@@ -351,17 +352,17 @@ The first two share the RGB group code, which is why they come first.
 
 ```
 components/hab_board/
-  include/hab_board.h          # info, init, backlight, buttons, RTC, LED: no LVGL
-  include/hab_board_display.h  # hab_board_display_start() -> lv_display_t*: LVGL only here
-  hab_board_rgb.c              # group A: RGB panel + esp_lvgl_port, from a timing/pin table
-  hab_board_spi.c              # group C: SPI panels (step 2c)
+  include/hab_board.h          # info, init, backlight, buttons, RTC, setup hold: no LVGL
+  include/hab_board_display.h  # hab_board_display_start() -> lv_display_t*
   Kconfig                      # choice HAB_BOARD: none / each board
+boards/hab_board_rgb/          # group A: RGB panel + esp_lvgl_port, from a timing/pin table
+boards/hab_board_spi/          # group C: SPI panels (step 2c)
 boards/hab_board_elecrow_crowpanel_advance_7/
 boards/hab_board_waveshare_s3_lcd_2_1/
 boards/hab_board_m5stack_sticks3/          # step 2c
 ```
 
-- **Two headers:** a screenless app includes only `hab_board.h`, which has no LVGL types. The CI boundary check allows LVGL in `hab_board_display.h` and `hab_board_rgb.c`/`hab_board_spi.c` only (and later `hab_screen_kit`).
+- **Two headers:** a screenless app includes only `hab_board.h`, which has no LVGL types. The group code that needs LVGL lives under `boards/`, not `components/`, so the CI boundary check (no LVGL under `components/`, later apart from `hab_screen_kit`) stays simple and screenless builds never pull LVGL in.
 - **Board choice:** a Kconfig choice in `hab_board`, set by the board's `sdkconfig.defaults`. Each board component compiles to nothing unless chosen. `HAB_BOARD_NONE` is the default, so `hello_headless` keeps working unchanged; its `boards/*.defaults` files stay for screenless use of screen boards.
 - **Board folder:** `board.c` (the info table, init, and anything special), `idf_component.yml` (drivers such as `espressif/esp_lcd_touch_gt911`), `Kconfig`, `sdkconfig.defaults` (flash size, PSRAM mode, CPU speed, partitions).
 

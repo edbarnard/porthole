@@ -253,6 +253,41 @@ static void on_hold(void)
     lv_timer_set_repeat_count(lv_timer_create(hide_panel, 10000, NULL), 1);
 }
 
+// Holding the mouse button down for 8 s opens setup, with the countdown from 2 s in, as
+// holding the screen does on the device (there hab_board_watch_setup detects it).
+static void hold_tick(lv_timer_t *t)
+{
+    (void)t;
+    static uint32_t since;  // lv_tick when the press started; 0 = not pressed
+    static uint32_t shown;  // seconds in the countdown on screen
+    static bool fired;
+    lv_indev_t *indev = lv_indev_get_next(NULL);
+    bool pressed = indev && lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED && !clock_ui_panel_shown();
+    uint32_t left = 0;
+    if (!pressed) {
+        since = 0;
+        fired = false;
+    } else if (!since) {
+        since = lv_tick_get() | 1u;
+    } else if (!fired) {
+        uint32_t held = lv_tick_elaps(since);
+        if (held >= 8000) {
+            fired = true;
+            clock_ui_show_hold_hint(0);
+            shown = 0;
+            on_hold();
+            return;
+        }
+        if (held >= 2000) {
+            left = (8000 - held + 999) / 1000;
+        }
+    }
+    if (left != shown) {
+        clock_ui_show_hold_hint(left);
+        shown = left;
+    }
+}
+
 int main(int argc, char **argv)
 {
     int face = 0;
@@ -337,7 +372,7 @@ int main(int argc, char **argv)
     clock_ui_set_time_source(sim_time);
     clock_ui_start(face, NULL);
     sim_weather(NULL);
-    clock_ui_set_hold_cb(8000, on_hold);
+    lv_timer_create(hold_tick, 100, NULL);
     if (setup) {
         show_setup();
     }

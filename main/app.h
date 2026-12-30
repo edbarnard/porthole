@@ -8,7 +8,7 @@
 #include "lvgl.h"
 
 #define PORTHOLE_PRODUCT "Porthole"
-#define SETUP_HOLD_MS 8000  // hold the screen this long to open Wi-Fi setup
+#define SETUP_HOLD_MS 8000  // hold the screen (or BOOT) this long to open Wi-Fi setup
 
 // settings.c: Porthole's own settings (hab_settings keeps Wi-Fi, name, time zone, password).
 typedef struct {
@@ -31,9 +31,6 @@ int settings_get_face(void);        // the last one shown
 void settings_set_face(int index);
 int settings_get_radar_km(void);
 void settings_set_radar_km(int km);
-
-// display.c: LCD + touch + LVGL task (esp_lvgl_port). Returns the display.
-lv_display_t *display_start(void);
 
 // screens.c: shows the library's events (setup, address, updates) with clock_ui.
 void screens_start(void);

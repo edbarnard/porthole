@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_log.h"
-#include "esp_lvgl_port.h"
+#include "hab_board_display.h"
 
 static const char *TAG = "web";
 
@@ -131,10 +131,10 @@ static esp_err_t faces_post(httpd_req_t *req)
     settings_set_face_order(order, builtin ? 0 : n);
     settings_set_start_face(clock_ui_face_find(start));
     settings_set_solar_center(center);
-    lvgl_port_lock(0);
+    hab_board_display_lock(0);
     clock_ui_set_order(order, n);
     clock_ui_set_solar_dial_center(center);
-    lvgl_port_unlock();
+    hab_board_display_unlock();
     ESP_LOGI(TAG, "Faces saved (%d shown)", n);
     hab_web_redirect(req, "/?saved=faces");
     return ESP_OK;

@@ -14,7 +14,7 @@
 #include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
-#include "esp_lvgl_port.h"
+#include "hab_board_display.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -31,9 +31,9 @@ static void *psram_malloc(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIR
 
 static void show_status(const char *msg)
 {
-    lvgl_port_lock(0);
+    hab_board_display_lock(0);
     radar_set_status(msg);
-    lvgl_port_unlock();
+    hab_board_display_unlock();
 }
 
 static float num_or_nan(const cJSON *obj, const char *key)
@@ -149,9 +149,9 @@ static void fetch_once(void)
         return;
     }
     ESP_LOGD(TAG, "%d aircraft", n);
-    lvgl_port_lock(0);
+    hab_board_display_lock(0);
     radar_set_traffic(s_ac, n);
-    lvgl_port_unlock();
+    hab_board_display_unlock();
 }
 
 static void radar_task(void *arg)

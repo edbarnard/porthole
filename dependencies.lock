@@ -23,6 +23,40 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 1.15.1
+  hab_board:
+    component_hash: 41c588efbae50c1942dcff6d9915c41a9f29b8d04fa9ec96be5c74b548476d39
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: components/hab_board
+      type: git
+    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+  hab_board_rgb:
+    component_hash: 9a4023be8482afc8e46a9a7911107cf9636993dc430d67c27f83c6b186e5ebce
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    - name: lvgl/lvgl
+      version: ~9.5.0
+    - name: espressif/esp_lvgl_port
+      version: ^2.9.2
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: boards/hab_board_rgb
+      type: git
+    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+  hab_board_waveshare_s3_lcd_2_1:
+    component_hash: cfb1a907c96378f31a5dacf7c92a425d54616b105449dfa7b8fb8b45676eccbd
+    dependencies:
+    - name: idf
+      version: '>=5.5'
+    source:
+      git: https://github.com/edbarnard/habitaculum.git
+      path: boards/hab_board_waveshare_s3_lcd_2_1
+      type: git
+    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
   hab_net_fetch:
     component_hash: 1eda31656d7f320c74abd1d30b7eac13e027785500275d517c44ca1b57b01450
     dependencies:
@@ -99,6 +133,9 @@ dependencies:
 direct_dependencies:
 - espressif/esp_lvgl_port
 - espressif/mdns
+- hab_board
+- hab_board_rgb
+- hab_board_waveshare_s3_lcd_2_1
 - hab_net_fetch
 - hab_settings_store
 - hab_timekeeping
@@ -107,6 +144,6 @@ direct_dependencies:
 - hab_wifi_setup
 - idf
 - lvgl/lvgl
-manifest_hash: 575bbc5a1fb47e29f5be5eda35b5fa2cbf17a68903555900c2a919b80da55724
+manifest_hash: cd55cf116d5cf33396c111a31ef44f6d7d3b46166a422d609cf0654b4ee3626b
 target: esp32s3
 version: 2.0.0

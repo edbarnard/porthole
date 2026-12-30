@@ -1,5 +1,7 @@
 # Waveshare ESP32-S3-Touch-LCD-2.1 (ESP32-S3R8, 16 MB flash, 8 MB octal PSRAM)
 CONFIG_IDF_TARGET="esp32s3"
+# The board, for Habitaculum's hab_board (boards/hab_board_waveshare_s3_lcd_2_1)
+CONFIG_HAB_BOARD_WAVESHARE_S3_LCD_2_1=y
 
 # --- Flash & partitions
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y

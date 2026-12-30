@@ -68,11 +68,11 @@ void clock_ui_set_update_badge(const char *text, clock_ui_tap_cb_t cb);
 // Text shown above the hold countdown, e.g. where the settings page is; "" or NULL for none.
 void clock_ui_set_address(const char *text);
 
-// Call `cb` once when the screen has been pressed for `ms` without letting go (a hint
-// with a countdown, and the address, appears after 2 s). Not while a panel is shown.
-// NULL turns it off.
-typedef void (*clock_ui_hold_cb_t)(void);
-void clock_ui_set_hold_cb(uint32_t ms, clock_ui_hold_cb_t cb);
+// The countdown while the screen (or a button) is held for setup: a caption with the address
+// and "Keep holding for setup  N". 0 takes it down. The app detects the hold (on the device,
+// hab_board_watch_setup); nothing shows while a panel is up.
+void clock_ui_show_hold_hint(uint32_t seconds_left);
+bool clock_ui_panel_shown(void);
 
 #ifdef __cplusplus
 }

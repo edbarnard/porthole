@@ -27,8 +27,8 @@ main/                 firmware app: boot, LVGL glue, the clock's settings and it
                       web page, showing setup and updates on screen (screens.c). Wi-Fi and
                       setup, settings storage, the web page, updates and time come from
                       Habitaculum (github.com/edbarnard/habitaculum), pinned in
-                      main/idf_component.yml
-components/board/     board hardware: I2C, IO expander, ST7701S panel, touch, RTC, backlight
+                      main/idf_component.yml, as is the board hardware (screen, touch,
+                      RTC, backlight: Habitaculum's hab_board_waveshare_s3_lcd_2_1)
 components/clock_ui/  the faces: pure LVGL, shared by the firmware and the simulator
   src/face_manager.c    list of faces, swipe to switch, 1 s / 33 ms update timer
   src/faces/*.c         one file per face (face_radar.c is a flight radar, not a clock;
@@ -121,7 +121,8 @@ to show after a restart (by default, the one that was showing). Saving faces app
 without a restart.
 
 To get back into setup, for example on a new network or after forgetting the admin password,
-**hold the screen for 8 s**. Setup entered this way gives up after 15 minutes and restarts.
+**hold a finger still on the screen for 8 s** (or hold BOOT, on the back). A countdown shows
+from 2 s in; lifting or sliding your finger cancels it. Setup entered this way gives up after 15 minutes and restarts.
 The clock never opens setup by itself just because the router is down; it keeps retrying.
 
 Everything is stored in NVS (namespace `clock`), as are the last face and the radar range.

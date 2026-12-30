@@ -10,13 +10,13 @@
 #include <stdio.h>
 #include <string.h>
 #include "esp_event.h"
-#include "esp_lvgl_port.h"
+#include "hab_board_display.h"
 
 #define ADDRESS_TOAST_MS 10000
 
 static bool lock(void)
 {
-    return lvgl_port_lock(1000);  // don't hold up the event loop for long if the UI is busy
+    return hab_board_display_lock(1000);  // don't hold up the event loop for long if the UI is busy
 }
 
 // The setup screen: how to join, or, once a phone has joined, what to do if its setup page
@@ -34,7 +34,7 @@ static void show_setup(const hab_wifi_setup_info_t *info, bool phone_joined)
     }
     if (lock()) {
         clock_ui_show_panel(PORTHOLE_PRODUCT " setup", phone_joined ? NULL : info->qr, text);
-        lvgl_port_unlock();
+        hab_board_display_unlock();
     }
 }
 
@@ -53,7 +53,7 @@ static void show_address(const hab_wifi_conn_info_t *info)
         strlcpy(shown, info->ip, sizeof(shown));
         clock_ui_show_toast(url, ADDRESS_TOAST_MS);
     }
-    lvgl_port_unlock();
+    hab_board_display_unlock();
 }
 
 static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -80,7 +80,7 @@ static void on_web(void *arg, esp_event_base_t base, int32_t id, void *data)
         snprintf(text, sizeof(text), "http://%s.local\n%s\n\nRestarting shortly", s->hostname, s->ip);
         if (lock()) {
             clock_ui_show_panel("Connected", NULL, text);
-            lvgl_port_unlock();
+            hab_board_display_unlock();
         }
     }
 }
@@ -114,7 +114,7 @@ static void on_update(void *arg, esp_event_base_t base, int32_t id, void *data)
         clock_ui_hide_panel();
         clock_ui_show_toast("Update failed", 5000);
     }
-    lvgl_port_unlock();
+    hab_board_display_unlock();
 }
 
 void screens_start(void)
