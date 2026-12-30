@@ -32,7 +32,7 @@ typedef struct clock_face {
 
 // Helpers for faces that draw their own graphics (see face_analog.c).
 
-// Point at `radius` from the centre at clock angle `turns` (0 = 12 o'clock, 0.25 = 3 o'clock).
+// Point at `radius` from the center at clock angle `turns` (0 = 12 o'clock, 0.25 = 3 o'clock).
 static inline lv_point_precise_t face_polar(const lv_area_t *origin, float turns, float radius)
 {
     float a = turns * 2.0f * (float)M_PI;

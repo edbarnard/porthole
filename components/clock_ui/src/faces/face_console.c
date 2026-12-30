@@ -108,7 +108,7 @@ static void elbow(lv_layer_t *layer, bool down, int32_t y_far, int32_t y_bar, in
 {
     int32_t s = down ? 1 : -1;
     int32_t y_inner = y_bar - s * BAR_T;
-    // Sidebar, down to the rounded corner's centre line
+    // Sidebar, down to the rounded corner's center line
     rect(layer, SB_X0, y_far, SB_X1, y_bar - s * R_OUT, color, 0);
     // Rounded corner: a box with every corner rounded; the others are covered below
     rect(layer, SB_X0, y_bar - s * 2 * R_OUT, SB_X1, y_bar, color, R_OUT);

@@ -18,8 +18,8 @@
 enum { HAND_HOUR, HAND_MIN, HAND_SEC, HAND_COUNT };
 
 typedef struct {
-    float length;  // centre to tip
-    float tail;    // centre to back end
+    float length;  // center to tip
+    float tail;    // center to back end
     float width;
     uint32_t color;
 } hand_style_t;
@@ -76,7 +76,7 @@ static void draw_cb(lv_event_t *e)
         lv_draw_line(layer, &line);
     }
 
-    // Centre cap
+    // Center cap
     lv_draw_rect_dsc_t cap;
     lv_draw_rect_dsc_init(&cap);
     cap.radius = LV_RADIUS_CIRCLE;

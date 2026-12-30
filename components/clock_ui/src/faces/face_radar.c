@@ -1,4 +1,4 @@
-// Not a clock: a live aircraft radar centred on home (optionally with a rotating sweep).
+// Not a clock: a live aircraft radar centered on home (optionally with a rotating sweep).
 // Aircraft arrive through radar.h (fetched from adsb.fi on the device) and are
 // dead-reckoned between updates. Swipe up/down to change the range; the time sits at the top.
 //

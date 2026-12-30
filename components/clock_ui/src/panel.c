@@ -169,7 +169,7 @@ void clock_ui_show_panel(const char *title, const char *qr, const char *text)
     lv_obj_add_flag(s_panel, LV_OBJ_FLAG_CLICKABLE);  // swallow touches meant for the face
     lv_obj_remove_flag(s_panel, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Without a QR code, title and text form one column centred on the screen, so any
+    // Without a QR code, title and text form one column centered on the screen, so any
     // amount of text fits; with one, they sit above and below it.
     lv_obj_t *col = s_panel;
     if (!qr) {

@@ -66,7 +66,7 @@ static inline lv_obj_t *dni_face_ring(lv_obj_t *screen, int32_t range)
     return r;
 }
 
-// Inner square of a glyph whose outer (framed) box starts at x and is vertically centred on cy.
+// Inner square of a glyph whose outer (framed) box starts at x and is vertically centered on cy.
 static inline lv_area_t dni_glyph_inner_at(int32_t x, int32_t cy, int32_t size, const dni_glyph_style_t *st)
 {
     int32_t inset = (dni_glyph_outer_w(size, st) - size) / 2;

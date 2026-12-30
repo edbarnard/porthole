@@ -71,7 +71,7 @@ static void create(lv_obj_t *screen)
     s_colon[0] = (lv_point_t){colon_x, cy - GLYPH / 5};
     s_colon[1] = (lv_point_t){colon_x, cy + GLYPH / 5};
 
-    // Bottom row: seconds, centred
+    // Bottom row: seconds, centered
     int32_t sow = dni_glyph_outer_w(SEC_GLYPH, st);
     x = o.x1 + FACE_CX - (2 * sow + SEC_GAP) / 2;
     cy = o.y1 + SEC_Y;

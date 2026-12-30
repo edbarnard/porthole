@@ -20,7 +20,7 @@ const dni_glyph_style_t DNI_STYLE_CHART = {
 
 // "2": circular arc from the top-left to the bottom-left corner, bulging right.
 #define ARC2_SAGITTA 0.22f
-// "4": vertical from the bottom centre up to this height, then right to the edge.
+// "4": vertical from the bottom center up to this height, then right to the edge.
 #define FOUR_BAR_Y 0.22f
 
 // Glow layers: width multiple of the core stroke, and how much of the stroke
@@ -168,7 +168,7 @@ static void fill_rect(pen_t *pen, float x1, float y1, float x2, float y2)
     lv_draw_rect(pen->layer, &r, &a);
 }
 
-// Zero's centre dot, scaled by progress.
+// Zero's center dot, scaled by progress.
 static void draw_dot(pen_t *pen, float progress)
 {
     if (progress <= 0.001f) {

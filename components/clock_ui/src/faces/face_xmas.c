@@ -51,7 +51,7 @@ static const uint32_t LIGHT_COLORS[] = {0xFF4A4A, 0xFFC531, 0x4FB3FF, 0xFF6FD8, 
 #define LIGHT_COLOR_COUNT ((int)(sizeof(LIGHT_COLORS) / sizeof(LIGHT_COLORS[0])))
 
 typedef struct {
-    float x, y;       // centre (x before the sideways drift)
+    float x, y;       // center (x before the sideways drift)
     float vy;         // pixels per tick
     float amp, phase, dphase;
     int r;            // radius
@@ -189,7 +189,7 @@ static void draw_scene(void)
 
 static void draw_star(lv_layer_t *layer, int cx, int cy)
 {
-    // Ten triangles from the centre: five points and the notches between them.
+    // Ten triangles from the center: five points and the notches between them.
     const float R = 15, r = 6.5f;
     for (int i = 0; i < 10; i++) {
         float a0 = (float)M_PI * (i / 5.0f) - (float)M_PI / 2, a1 = (float)M_PI * ((i + 1) / 5.0f) - (float)M_PI / 2;

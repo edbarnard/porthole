@@ -23,7 +23,7 @@ typedef struct {
     float age_s;       // how old the position already was when it was fetched
 } radar_aircraft_t;
 
-// Set the radar's centre and initial range. Call once, before the UI starts.
+// Set the radar's center and initial range. Call once, before the UI starts.
 void radar_configure(double lat, double lon, int range_km);
 
 // --- LVGL thread / LVGL lock held ---
