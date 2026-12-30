@@ -24,7 +24,7 @@ dependencies:
       type: service
     version: 1.15.1
   hab_board:
-    component_hash: 41c588efbae50c1942dcff6d9915c41a9f29b8d04fa9ec96be5c74b548476d39
+    component_hash: b4c3c95bcbaf7e0dc2041f7a87d43701180d6c03b6b08639771d6845813b2286
     dependencies:
     - name: idf
       version: '>=5.5'
@@ -32,7 +32,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_board
       type: git
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_board_rgb:
     component_hash: 9a4023be8482afc8e46a9a7911107cf9636993dc430d67c27f83c6b186e5ebce
     dependencies:
@@ -46,9 +46,9 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: boards/hab_board_rgb
       type: git
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_board_waveshare_s3_lcd_2_1:
-    component_hash: cfb1a907c96378f31a5dacf7c92a425d54616b105449dfa7b8fb8b45676eccbd
+    component_hash: 394b5c59f1cf2b04d73cddb545c401df6adb03de7d90b2097531c5d92dfb33fd
     dependencies:
     - name: idf
       version: '>=5.5'
@@ -56,7 +56,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: boards/hab_board_waveshare_s3_lcd_2_1
       type: git
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_net_fetch:
     component_hash: 1eda31656d7f320c74abd1d30b7eac13e027785500275d517c44ca1b57b01450
     dependencies:
@@ -66,7 +66,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_net_fetch
       type: git
-    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_settings_store:
     component_hash: 3bcc6721e3c4515bc60adf318ac3b7633070e8a0d4f580af138f705126ba653c
     dependencies:
@@ -76,7 +76,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_settings_store
       type: git
-    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_timekeeping:
     component_hash: 0cf8ad05efcaaf3ff4011ffe418ed4b460ac9aad14b7911efb147ea12db033c6
     dependencies:
@@ -86,9 +86,9 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_timekeeping
       type: git
-    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_updates:
-    component_hash: 7d4d2786ccd8049fbb2ee8c303e793a89216042077ea1b4bf6b50265abbf9cf9
+    component_hash: d1e56ebeb768400be59c172e13ee2037eb2416004b4d856d86f259714277b79d
     dependencies:
     - name: idf
       version: '>=5.5'
@@ -96,7 +96,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_updates
       type: git
-    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_web_settings:
     component_hash: c8c6eb18c2e3d9ef67380576c5daab519146939a5792e7ccc25efb576e23122c
     dependencies:
@@ -106,7 +106,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_web_settings
       type: git
-    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   hab_wifi_setup:
     component_hash: b3e71efd04881bc47a49a0dc4b763381315a9348c37cdd4e6100243c0f31a2e0
     dependencies:
@@ -118,7 +118,7 @@ dependencies:
       git: https://github.com/edbarnard/habitaculum.git
       path: components/hab_wifi_setup
       type: git
-    version: c6f85e25688ff94a973ec7cf35b8369bb0b32e03
+    version: e372aa92b56a0c5261184c3233f10cce31e9d9c1
   idf:
     source:
       type: idf
@@ -144,6 +144,6 @@ direct_dependencies:
 - hab_wifi_setup
 - idf
 - lvgl/lvgl
-manifest_hash: cd55cf116d5cf33396c111a31ef44f6d7d3b46166a422d609cf0654b4ee3626b
+manifest_hash: cb15f7d15453a880a911b32281f80f218427c5491de5fe81a7d3ee62df6c369c
 target: esp32s3
 version: 2.0.0

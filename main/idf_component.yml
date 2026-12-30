@@ -5,43 +5,42 @@ dependencies:
   espressif/esp_lvgl_port: "^2.9.2"
   # Held at the version stage 1 was tested with (hab_wifi_setup allows ^1.15.1); update on purpose.
   espressif/mdns: "~1.15.1"
-  # Habitaculum (board, Wi-Fi setup, settings page, updates, time). Pinned to a commit on its
-  # main branch until the board layer is released as v0.2.0; then back to a release tag.
+  # Habitaculum (board, Wi-Fi setup, settings page, updates, time), pinned to a release tag.
   # To work on a local checkout, add override_path: ../../habitaculum/components/<name>
   # to an entry; never commit that (CI checks).
   hab_board:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_board
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_board_rgb:
     git: https://github.com/edbarnard/habitaculum.git
     path: boards/hab_board_rgb
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_board_waveshare_s3_lcd_2_1:
     git: https://github.com/edbarnard/habitaculum.git
     path: boards/hab_board_waveshare_s3_lcd_2_1
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_settings_store:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_settings_store
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_wifi_setup:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_wifi_setup
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_net_fetch:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_net_fetch
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_updates:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_updates
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_timekeeping:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_timekeeping
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
   hab_web_settings:
     git: https://github.com/edbarnard/habitaculum.git
     path: components/hab_web_settings
-    version: 471c0acb4853d3ef115305ce2352eb7c176163d6
+    version: v0.2.0
