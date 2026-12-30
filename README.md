@@ -9,13 +9,14 @@ Wi-Fi updates (OTA) with automatic rollback · a desktop simulator for designing
 
 ## Faces
 
-![The eleven faces](docs/screenshots/all-faces.png)
+![The thirteen faces](docs/screenshots/all-faces.png)
 
 Swipe left or right to switch faces. From the top left: analog, seven-segment, Earth time in
 D'Ni numerals, true D'Ni time, Earth time with seconds in D'Ni numerals, a flight radar, a
 classic Mac desktop with a dogcow wandering along the bottom, a snowy Christmas tree
 with twinkling lights and a countdown to Christmas, today's phase of the Moon, a
-starship console with a stardate, and a weather forecast.
+starship console with a stardate, a weather forecast, and the sun's day in two
+versions: a curve of its height through the day, and a 24-hour dial of today's sky.
 These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has each face on its own.
 
 ## Layout
@@ -202,6 +203,25 @@ of rain as bars, night shaded) and the next four days, from the free
 page, rounded to about 100 m, and fetches only while the face is on screen, at most every
 15 minutes. Choose Celsius or Fahrenheit under **Location** on the settings page. The
 simulator feeds the face with a made-up forecast.
+
+## Solar faces
+
+Two faces follow the sun through the day at your location (from the settings page).
+
+- **Solar** draws the sun's height as a curve across the face: above the horizon line from
+  sunrise to sunset, below it at night, past dashed lines at the twilight depths. The sun rides
+  the curve, and the sky takes the colour of its height.
+- **Solar dial** is a 24-hour dial with noon at the top and midnight at the bottom, coloured
+  by today's sky at each hour: a daylight wedge (blue at noon, gold towards sunrise and sunset)
+  and darker wedges for the twilights and night, with lines from the rim to the centre at
+  sunrise, sunset and each twilight. The sun travels round its path, bright while it is up and
+  faint below the horizon. A translucent sub-dial with ordinary hands sits opposite the sun and
+  counts down to the next sunrise or sunset.
+
+The digital face also names the phase of the day: daylight (golden hour when the sun is low),
+then civil, nautical and astronomical twilight (the sun's centre 0–6°, 6–12° and 12–18° below
+the horizon), then night. Both work the sun out on the clock from the date and location, with
+no network needed. Without a location they guess from the time zone (the digital face says so).
 
 ## Adding a face
 
