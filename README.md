@@ -9,14 +9,15 @@ Wi-Fi updates (OTA) with automatic rollback · a desktop simulator for designing
 
 ## Faces
 
-![The thirteen faces](docs/screenshots/all-faces.png)
+![The fourteen faces](docs/screenshots/all-faces.png)
 
 Swipe left or right to switch faces. From the top left: analog, seven-segment, Earth time in
 D'Ni numerals, true D'Ni time, Earth time with seconds in D'Ni numerals, a flight radar, a
 classic Mac desktop with a dogcow wandering along the bottom, a snowy Christmas tree
 with twinkling lights and a countdown to Christmas, today's phase of the Moon, a
-starship console with a stardate, a weather forecast, and the sun's day in two
-versions: a curve of its height through the day, and a 24-hour dial of today's sky.
+starship console with a stardate, a weather forecast, the sun's day in two
+versions (a curve of its height through the day, and a 24-hour dial of today's sky), and
+today's date in the Maya calendars.
 These are simulator screenshots; [`docs/screenshots/`](docs/screenshots/) has each face on its own.
 
 ## Layout
@@ -227,6 +228,22 @@ The digital face also names the phase of the day: daylight (golden hour when the
 then civil, nautical and astronomical twilight (the sun's center 0–6°, 6–12° and 12–18° below
 the horizon), then night. Both work the sun out on the clock from the date and location, with
 no network needed. Without a location they guess from the time zone (the digital face says so).
+
+## Maya calendar face
+
+Today's date in the Maya calendars, with the time. The outer ring holds the 20 day signs of
+the 260-day Tzolk'in in their fixed order (Imix at the top), and the inner ring its numbers
+1-13 in bar-and-dot; today's sign and number are lit, and each steps on one place a day, so
+the two drift apart and come back together every 260 days. In the middle: the month sign
+and day of the 365-day Haab', the Calendar Round in words ("3 Imix 14 K'ank'in"), the time
+as bar-and-dot numerals with digits below, and the Long Count with the Lord of the Night
+(G1-G9).
+
+Dates use the Goodman-Martinez-Thompson correlation (584283), so 21 December 2012 is
+13.0.0.0.0 4 Ajaw 3 K'ank'in. The day changes at local midnight. The signs are simplified
+line drawings made for this face, not copies of carved glyphs.
+
+<img src="docs/screenshots/14-maya.png" width="240" alt="Maya calendar face">
 
 ## Adding a face
 

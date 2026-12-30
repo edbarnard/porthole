@@ -281,6 +281,9 @@ int main(int argc, char **argv)
             clock_ui_set_solar_dial_center(CLOCK_UI_SOLAR_DIGITAL_24);
         } else if (!strcmp(argv[i], "--solar-12h")) {
             clock_ui_set_solar_dial_center(CLOCK_UI_SOLAR_DIGITAL_12);
+        } else if (!strcmp(argv[i], "--maya-sheet") && i + 1 < argc) {
+            extern void face_maya_show_sheet(int page);
+            face_maya_show_sheet(atoi(argv[++i]));  // 1: day signs, 2: month signs
         } else if (!strcmp(argv[i], "--update")) {
             update = true;
         } else if (!strcmp(argv[i], "--start") && i + 1 < argc) {
